@@ -1,89 +1,46 @@
-# Shot-peening SEM deformation model
+# SPIRE · Shot Peening Image Recognition Engine
 
-Weakly-supervised patch-based model for estimating surface deformation percentage and producing pixel-level deformation overlays from SEM images (`.tif`, `.png`, `.jpg`).
+SPIRE estimates surface deformation from SEM images and overlays a local deformation score on the analyzed surface.
 
-- **Red** = deformed
-- **Green** = non-deformed (use `--swap` to invert overlay colors)
-- Each image is also scored with an overall deformation percentage.
-
----
-
-## 🚀 Quickstart
-
-### 1. Requirements & Environment
-Activate your Python/Conda environment and install the required dependencies:
-```bash
-pip install numpy scipy scikit-image scikit-learn opencv-python pillow pandas
-```
-
-### 2. Training
-You can train either on the new TIF dataset, the legacy PNG dataset, or combine both:
+## Run on CPU
 
 ```bash
-# Train on new TIF dataset (700+ images)
-python train.py --labels data/labels_tif.csv --skip_loocv
-
-# Train on legacy PNG dataset (with leave-one-out cross-validation)
-python train.py --labels data/labels.csv --images_dir data/images
-
-# Train on combined dataset (TIF + PNG)
-python train.py --labels data/labels_combined.csv --skip_loocv
-```
-
-> **Note on TIF vs PNG:**  
-> The model pipeline directly handles raw SEM `.tif` files (mode `P` or `L`) by cropping the caption bar (`CROP=640` rows) and converting to 8-bit grayscale internally using Pillow. **No manual conversion from TIF to PNG is required.**
-
-### 4. Interactive Web Application (Shot Peening Image Analyzer)
-Launch the modern Bosch-styled web interface with drag-and-drop SEM image upload and real-time side-by-side overlay inspection:
-```bash
+python -m pip install -r requirements-spire.txt
 python app.py
 ```
-Open **[http://127.0.0.1:5000](http://127.0.0.1:5000)** in your browser.
-- **Drag & Drop**: Ingest raw SEM `.tif` (or `.png`/`.jpg`) directly.
-- **Side-by-side Visualization**: Inspect the cropped raw image alongside the color-coded deformation overlay (red = deformed, green = original) and continuous probability heatmap.
-- **Dual Metric Readout**: Displays the continuous expected deformation percentage alongside the thresholded binary coverage area.
-- **Dynamic Threshold Slider**: Adjust the probability threshold (default `0.50`) and swap color palette in real time.
-Generate red/green overlays and print the predicted deformation percentages:
+
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000) and upload a SEM image or select the sample. The bundled model is ready for inference. For batch use:
+
 ```bash
-# Predict on one or more images (TIF, PNG, JPG)
 python predict.py "SP Over NB 05-01-26 Stn-2-3.tif"
-
-# Or batch predict across multiple images
-python predict.py "data/Test sp/SP Over NB 05-01-26*.tif"
-
-# Save overlays to a custom folder or swap red/green
-python predict.py sample.tif --out results/my_overlays --swap
+python predict.py "data/Test sp/*.tif" --thr 0.55 --out results/overlays
 ```
-Overlays are written to `results/overlays/<image_name>_overlay.png`.
 
----
+- **Estimated deformation** uses image-wide texture statistics from the 640-row surface region. The overlay threshold does not affect the estimate.
+- **Thresholded area** reports the fraction of the region whose patch score meets the selected cutoff. The red/green overlay is registered to the original patch centers, and yellow shows transitions between the two score classes.
+- **Local score heatmap** shows relative deformation scores. The local model uses image-level labels. Pixel-level annotations are needed to measure segmentation accuracy.
+- Use the standard SEM export geometry and magnification used in training, typically a 1024 × 768 image at 500×. The first 640 rows are analyzed. TIFF, PNG, JPEG and BMP are supported. For high-bit-depth grayscale images, intensity is scaled using percentiles from the analyzed region.
 
-## 🧠 How it works
-1. **Caption & Gain Normalization:**  
-   The image is cropped above row 640 to discard the bottom Bosch SEM metadata caption bar. Local Gaussian normalization removes uneven beam brightness and drift.
-2. **Multi-Scale Feature Extraction:**  
-   Extracts 11 texture feature channels per pixel:
-   - Structure tensor orientations (`hz_r4`, `hz_r8`, `hz_r16`, coherence, gradient magnitude) to detect directional machining lines.
-   - Sato ridge filter for fine crack/crevice features.
-   - Bandpass relief filters at fine and dimple scales.
-   - Gabor filter bank oriented energy share.
-3. **Patch Pooling:**  
-   Box-pooled across $32 \times 32$ patches with a stride of 16 px.
-4. **Learning from Label Proportions (LLP):**  
-   Trained via logistic patch regression such that the average patch probability matches the image-level deformation fraction. No manual pixel-level masks are needed.
-5. **Pixel-Level Density:**  
-   Patch probabilities are bicubic-upsampled, inpainted, and smoothed into continuous deformation probability heatmaps.
+## Benchmark and retrain
 
----
+The bundled image-level model was trained on the 702 labeled TIFFs paired by filename to the shared SEM archives. The other 1,506 archive images did not have matching label records. The benchmark uses a 526-image training split and 176 test images held out by acquisition date. Both estimators were fitted on the same training split.
 
-## 📁 Datasets in `data/`
-- `data/labels_tif.csv`: 702 valid labeled SEM `.tif` images from `data/Test sp/` (deformation labels: 40% to 100%).
-- `data/labels.csv`: 17 legacy `.png` images from initial trials (10% to 100%).
-- `data/labels_combined.csv`: Unified dataset containing both legacy PNG and new TIF samples (719 labeled images).
-- `data/Test sp/`: Directory containing SEM `.tif` images (`1024x768`, 8-bit palette).
+| Test images | Legacy patch estimator MAE | SPIRE MAE |
+| --- | ---: | ---: |
+| All (176) | 6.72 pp | 5.97 pp |
+| Coverage ≤60% (13) | 5.94 pp | 6.54 pp |
+| Coverage ≥95% (15) | 12.54 pp | 11.54 pp |
 
----
+Only one labeled image was below 50% coverage. Performance below 50% remains unverified. The archive images and label records used to fit the released model are supplied separately.
 
-## 📊 Model Output & Accuracy
-- **Trained Model Artifact:** Saved to `model/sp_model.pkl`.
-- Evaluated against weakly supervised labels; features align with physical shot-peening marks (machining textures drive patches toward non-deformed, dimpled/pitted areas drive patches toward deformed).
+```bash
+python train_coverage.py --labels path/to/labels_tif.csv --archives part_001.zip part_002.zip part_003.zip --benchmark --jobs 4
+```
+
+The CSV needs `file` and `deformation_pct` columns. Supply a `session` column if the filenames lack an acquisition date. For an extracted dataset, replace `--archives …` with `--images-dir path/to/images`. The benchmark prints held-out metrics before training the release model on all matched rows. The CLI and web app load `model/spire.json` by default. Use `python predict.py ... --model model/sp_model.pkl` to run the original image-level estimator with the registered overlay. Load legacy pickle files only from trusted sources.
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The original LLP training and benchmark scripts use `model/sp_model.pkl`. The earlier DINOv2/OpenVINO pipeline remains in `src/` and uses its dependencies from `requirements.txt`.

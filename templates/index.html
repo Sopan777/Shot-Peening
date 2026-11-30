@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPIRE — Shot Peening Image Recognition Engine</title>
+
+  <!-- Favicons -->
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='images/favicon-32x32.png') }}">
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='images/favicon-16x16.png') }}">
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bosch: {
+              red: '#ED0007',
+              darkred: '#C90006',
+              charcoal: '#111827',
+              slate: '#1E293B',
+              surface: '#F8FAFC',
+              border: '#E2E8F0'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bosch-red: #ED0007;
+      --bosch-red-dark: #C90006;
+      --bosch-charcoal: #111827;
+      --bosch-surface: #F8FAFC;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bosch-surface);
+      color: var(--bosch-charcoal);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .top-spectrum-ribbon {
+      height: 5px;
+      width: 100%;
+      overflow: hidden;
+      line-height: 0;
+      background-color: #111;
+    }
+    .top-spectrum-ribbon img {
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+    }
+
+    .dropzone-active {
+      border-color: #ED0007 !important;
+      background-color: #FFF1F2 !important;
+    }
+
+    .fluid-card {
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .fluid-card:hover {
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+
+  <!-- Top Spectrum Ribbon -->
+  <div class="top-spectrum-ribbon shrink-0 select-none pointer-events-none">
+    <img src="{{ url_for('static', filename='images/spectrum_ribbon.png') }}" alt="Spectrum Ribbon" class="w-full h-full object-fill block" />
+  </div>
+
+  <!-- Header / Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="{{ url_for('static', filename='images/spire_icon.png') }}" alt="SPIRE Emblem" class="w-10 h-10 object-contain drop-shadow-xs" />
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-lg font-black text-slate-900 tracking-tight">SPIRE</span>
+          </div>
+          <p class="text-[11px] text-slate-500 font-medium">Shot Peening Image Recognition Engine &bull; SEM Plastic Deformation Analysis</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button type="button" onclick="openMethodologyModal()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer py-1 px-2 rounded-lg hover:bg-slate-100 transition-colors">
+          <span class="material-symbols-outlined text-[18px]">help_outline</span>
+          Methodology
+        </button>
+        <div class="h-4 w-px bg-slate-200"></div>
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          LLP Model Active
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Workflow Stepper Header -->
+    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs fluid-card">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-2 h-2 rounded-full bg-[#ED0007]"></span>
+            <span class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">SEM Quantitative Workflow</span>
+          </div>
+          <h1 class="text-2xl font-black text-slate-900 tracking-tight">SEM Microstructure Deformation Evaluation</h1>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Weakly-supervised texture patch learning (LLP). Extracts structure tensor orientation, Sato ridge filters, and dimple relief.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-sample" onclick="loadSampleImage('SP Over NB 05-01-26 Stn-2-3.tif')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 flex items-center gap-1.5 transition-colors shadow-xs">
+            <span class="material-symbols-outlined text-[16px]">collections</span>
+            Load Sample TIF
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-Stage Ribbon -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-xs">
+        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold flex items-center justify-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-slate-900 text-white font-mono-code text-[10px] flex items-center justify-center shrink-0">1</span>
+          <span>Upload (.tif / .png)</span>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold flex items-center justify-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-slate-900 text-white font-mono-code text-[10px] flex items-center justify-center shrink-0">2</span>
+          <span>Crop &amp; Gain Norm</span>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold flex items-center justify-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-slate-900 text-white font-mono-code text-[10px] flex items-center justify-center shrink-0">3</span>
+          <span>Texture Pooling</span>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold flex items-center justify-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-[#ED0007] text-white font-mono-code text-[10px] flex items-center justify-center shrink-0">4</span>
+          <span>Overlay &amp; % Prediction</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload & Controls Row -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Column: Drag & Drop Zone (8 cols) -->
+      <div class="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 shadow-xs fluid-card flex flex-col">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 mb-3 flex items-center gap-2">
+          <span class="material-symbols-outlined text-[#ED0007] text-[20px]">upload_file</span>
+          SEM Image Ingestion
+        </h2>
+
+        <!-- Dropzone Container -->
+        <div id="dropzone" class="border-2 border-dashed border-slate-300 hover:border-slate-400 rounded-xl p-8 text-center cursor-pointer transition-all duration-200 flex-1 flex flex-col items-center justify-center bg-slate-50/50">
+          <input type="file" id="file-input" class="hidden" accept=".tif,.tiff,.png,.jpg,.jpeg">
+
+          <div class="w-16 h-16 rounded-full bg-rose-50 text-[#ED0007] flex items-center justify-center mb-3 shadow-inner">
+            <span class="material-symbols-outlined text-[32px]">add_photo_alternate</span>
+          </div>
+
+          <p class="text-base font-bold text-slate-800">Drag &amp; Drop SEM Image Here</p>
+          <p class="text-xs text-slate-500 mt-1 max-w-sm">Supports raw high-resolution SEM <code class="font-mono-code text-[#ED0007]">.tif</code> (1024x768), <code class="font-mono-code text-[#ED0007]">.png</code>, or <code class="font-mono-code text-[#ED0007]">.jpg</code>. No manual conversion needed.</p>
+
+          <button type="button" onclick="document.getElementById('file-input').click()" class="mt-4 px-4 py-2 bg-[#ED0007] hover:bg-[#C90006] text-white text-xs font-bold rounded-lg shadow-sm transition-colors flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">folder_open</span>
+            Browse Files
+          </button>
+        </div>
+
+        <!-- Selected File Status Badge -->
+        <div id="file-info" class="hidden mt-3 p-3 bg-slate-100 rounded-lg flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-slate-600 text-[18px]">image</span>
+            <span id="selected-file-name" class="font-semibold text-slate-800">filename.tif</span>
+            <span id="selected-file-size" class="text-slate-500 font-mono-code">(887 KB)</span>
+          </div>
+          <button onclick="analyzeSelectedFile()" id="btn-run-analysis" class="px-3 py-1 bg-slate-900 hover:bg-black text-white font-bold rounded shadow-xs flex items-center gap-1">
+            <span class="material-symbols-outlined text-[16px]">play_arrow</span>
+            Analyze Image
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Column: Model Configuration & Controls (4 cols) -->
+      <div class="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 shadow-xs fluid-card space-y-4">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+          <span class="material-symbols-outlined text-slate-700 text-[20px]">tune</span>
+          Overlay Controls
+        </h2>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+            <span>Deformation Threshold</span>
+            <span id="thr-val" class="font-mono-code text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">0.50</span>
+          </label>
+          <input type="range" id="param-thr" min="0.10" max="0.90" step="0.05" value="0.50" class="w-full accent-[#ED0007] cursor-pointer" oninput="document.getElementById('thr-val').innerText = parseFloat(this.value).toFixed(2)">
+          <p class="text-[11px] text-slate-500 mt-1">Adjust the local score cutoff, then select Analyze Image to update the overlay.</p>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="param-swap" class="rounded text-[#ED0007] focus:ring-[#ED0007]">
+            <span class="text-xs font-semibold text-slate-700">Swap Palette (Green = Deformed)</span>
+          </label>
+          <p class="text-[11px] text-slate-500 mt-0.5 pl-5">Yellow lines mark boundaries between the two score classes.</p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Spinner Loading State -->
+    <div id="loading-spinner" class="hidden bg-white border border-slate-200 rounded-xl p-12 text-center shadow-xs">
+      <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-slate-200 border-t-[#ED0007] mb-3"></div>
+      <p class="text-sm font-bold text-slate-800">Extracting Multi-Scale Texture Features...</p>
+      <p class="text-xs text-slate-500 mt-1">Computing orientation tensors, Sato ridges, Gabor energy &amp; patch deformation density...</p>
+    </div>
+
+    <!-- Results Section (Hidden until prediction arrives) -->
+    <div id="results-card" class="hidden space-y-6">
+
+      <!-- Metric KPI Summary Banner -->
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs fluid-card">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Analysis Results for:</span>
+            <h2 id="result-filename" class="text-lg font-black text-slate-900 tracking-tight font-mono-code">Image.tif</h2>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4">
+            <!-- Expected Continuous Deformation KPI -->
+            <div class="px-5 py-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-3">
+              <span class="material-symbols-outlined text-[#ED0007] text-[32px]">vital_signs</span>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-rose-800">Estimated Deformation</p>
+                <div class="flex items-baseline gap-1">
+                  <span id="kpi-mean-pct" class="text-3xl font-black text-[#ED0007]">--</span>
+                  <span class="text-sm font-bold text-[#ED0007]">%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Binary Segmentation Area KPI -->
+            <div class="px-5 py-3 rounded-xl bg-slate-100 border border-slate-200 flex items-center gap-3">
+              <span class="material-symbols-outlined text-slate-700 text-[32px]">crop_free</span>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-600">Thresholded Area (thr&gt;<span id="kpi-thr-label">0.5</span>)</p>
+                <div class="flex items-baseline gap-1">
+                  <span id="kpi-binary-pct" class="text-3xl font-black text-slate-800">--</span>
+                  <span class="text-sm font-bold text-slate-800">%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Side-by-Side Visual Comparison Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Left: Original Image -->
+        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs fluid-card flex flex-col">
+          <div class="p-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px]">photo</span>
+              Analyzed SEM Surface
+            </span>
+            <span id="roi-size" class="text-[10px] text-slate-500 font-mono-code"></span>
+          </div>
+          <div class="p-4 bg-slate-900 flex-1 flex items-center justify-center">
+            <img id="img-original" src="" alt="Raw SEM Image" class="w-full h-auto rounded border border-slate-700 shadow-md">
+          </div>
+        </div>
+
+        <!-- Right: Segmented Overlay -->
+        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs fluid-card flex flex-col">
+          <div class="p-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[#ED0007] text-[16px]">layers</span>
+              Deformation Overlay
+            </span>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="inline-flex items-center gap-1 font-semibold text-rose-700"><span class="w-2.5 h-2.5 rounded bg-red-600"></span> <span id="red-label">Deformed</span></span>
+              <span class="inline-flex items-center gap-1 font-semibold text-emerald-700"><span class="w-2.5 h-2.5 rounded bg-green-600"></span> <span id="green-label">Original</span></span>
+            </div>
+          </div>
+          <div class="p-4 bg-slate-900 flex-1 flex items-center justify-center">
+            <img id="img-overlay" src="" alt="Deformation Overlay" class="w-full h-auto rounded border border-slate-700 shadow-md">
+          </div>
+        </div>
+      </div>
+
+      <!-- Additional Continuous Heatmap Inspection -->
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs fluid-card">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700 mb-3 flex items-center gap-2">
+          <span class="material-symbols-outlined text-slate-700 text-[20px]">gradient</span>
+          Local Deformation Score
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+          <div class="md:col-span-2 bg-slate-900 p-3 rounded-lg flex justify-center">
+            <img id="img-heatmap" src="" alt="Continuous Deformation Heatmap" class="w-full h-auto rounded shadow-sm">
+          </div>
+          <div class="space-y-3 text-xs text-slate-600">
+            <p>Dark purple indicates lower local scores, and yellow indicates higher scores. The heatmap is estimated from image-level labels.</p>
+            <div class="pt-3 border-t border-slate-200">
+              <p class="font-semibold text-slate-700 mb-1">Patch Score Summary</p>
+              <div class="grid grid-cols-2 gap-2 font-mono-code text-[11px]">
+                <div class="p-2 bg-slate-50 rounded">Min: <span id="stat-min" class="font-bold">--</span>%</div>
+                <div class="p-2 bg-slate-50 rounded">Max: <span id="stat-max" class="font-bold">--</span>%</div>
+                <div class="p-2 bg-slate-50 rounded">Std Dev: <span id="stat-std" class="font-bold">--</span>%</div>
+                <div class="p-2 bg-slate-50 rounded">Patches: <span id="stat-patches" class="font-bold">--</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+      Shot Peening SEM Quantitative Image Analysis System • Image-Level Coverage &amp; Local Texture Mapping
+    </div>
+  </footer>
+
+  <!-- Frontend Logic -->
+  <script>
+    let currentSelectedFile = null;
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const fileInfo = document.getElementById('file-info');
+    const selectedFileName = document.getElementById('selected-file-name');
+    const selectedFileSize = document.getElementById('selected-file-size');
+    const loadingSpinner = document.getElementById('loading-spinner');
+    const resultsCard = document.getElementById('results-card');
+
+    // Drag and Drop Events
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dropzone-active');
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dropzone-active');
+      }, false);
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      const dt = e.dataTransfer;
+      const files = dt.files;
+      if (files && files.length > 0) {
+        handleFileSelect(files[0]);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleFileSelect(e.target.files[0]);
+      }
+    });
+
+    function handleFileSelect(file) {
+      currentSelectedFile = file;
+      selectedFileName.innerText = file.name;
+      selectedFileSize.innerText = `(${(file.size / 1024).toFixed(0)} KB)`;
+      fileInfo.classList.remove('hidden');
+      analyzeSelectedFile(); // Auto run on selection
+    }
+
+    let requestSequence = 0;
+
+    function analyzeSelectedFile() {
+      if (!currentSelectedFile) return;
+      const sequence = ++requestSequence;
+
+      const formData = new FormData();
+      formData.append('file', currentSelectedFile);
+      formData.append('thr', document.getElementById('param-thr').value);
+      formData.append('swap', document.getElementById('param-swap').checked);
+
+      // Show loader
+      loadingSpinner.classList.remove('hidden');
+      resultsCard.classList.add('hidden');
+
+      fetch('/api/analyze', {
+        method: 'POST',
+        body: formData
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (sequence !== requestSequence) return;
+        loadingSpinner.classList.add('hidden');
+        if (data.error) {
+          alert("Error: " + data.error);
+          return;
+        }
+
+        // Render Results
+        resultsCard.classList.remove('hidden');
+        document.getElementById('result-filename').innerText = data.filename;
+        document.getElementById('kpi-mean-pct').innerText = data.mean_pct.toFixed(1);
+        document.getElementById('kpi-binary-pct').innerText = data.binary_pct.toFixed(1);
+        document.getElementById('kpi-thr-label').innerText = data.threshold.toFixed(2);
+
+        document.getElementById('roi-size').textContent = `${data.width} × ${data.cropped_height} px`;
+        document.getElementById('red-label').textContent = data.swapped ? 'Original' : 'Deformed';
+        document.getElementById('green-label').textContent = data.swapped ? 'Deformed' : 'Original';
+        document.getElementById('img-original').src = data.original_image;
+        document.getElementById('img-overlay').src = data.overlay_image;
+        document.getElementById('img-heatmap').src = data.heatmap_image;
+
+        document.getElementById('stat-min').innerText = data.patch_stats.min;
+        document.getElementById('stat-max').innerText = data.patch_stats.max;
+        document.getElementById('stat-std').innerText = data.patch_stats.std;
+        document.getElementById('stat-patches').innerText = data.patch_stats.total_patches;
+
+        // Smooth scroll to results
+        resultsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      })
+      .catch(err => {
+        if (sequence !== requestSequence) return;
+        loadingSpinner.classList.add('hidden');
+        alert("Request failed: " + err.message);
+      });
+    }
+
+    function loadSampleImage(filename) {
+      loadingSpinner.classList.remove('hidden');
+      resultsCard.classList.add('hidden');
+
+      fetch('/api/sample/' + encodeURIComponent(filename))
+        .then(res => {
+          if (!res.ok) throw new Error('Sample image unavailable');
+          return res.blob();
+        })
+        .then(blob => {
+          const sampleFile = new File([blob], filename, { type: 'image/tiff' });
+          handleFileSelect(sampleFile);
+        })
+        .catch(err => {
+          loadingSpinner.classList.add('hidden');
+          alert("Failed to load sample: " + err);
+        });
+    }
+
+    // Interactive Methodology Modal Controls
+    function openMethodologyModal() {
+      const modal = document.getElementById('methodology-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        if (window.location.hash !== '#quick-guide') {
+          history.replaceState(null, '', '#quick-guide');
+        }
+      }
+    }
+
+    function closeMethodologyModal() {
+      const modal = document.getElementById('methodology-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        document.body.style.overflow = '';
+        if (window.location.hash === '#quick-guide') {
+          history.replaceState(null, '', window.location.pathname);
+        }
+      }
+    }
+
+    // Automatically open modal when page loads with #quick-guide or hash changes to #quick-guide
+    function handleQuickGuideHash() {
+      if (window.location.hash === '#quick-guide' || window.location.hash === '#methodology') {
+        openMethodologyModal();
+      }
+    }
+    window.addEventListener('load', handleQuickGuideHash);
+    window.addEventListener('hashchange', handleQuickGuideHash);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMethodologyModal();
+    });
+
+    document.getElementById('methodology-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'methodology-modal') closeMethodologyModal();
+    });
+  </script>
+
+  <!-- Interactive Methodology Modal Dialog (Accessible via #quick-guide & Header Button) -->
+  <div id="methodology-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 text-slate-800 space-y-5 my-8">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-[#ED0007] flex items-center justify-center font-bold">
+            <span class="material-symbols-outlined text-[22px]">menu_book</span>
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">SPIRE Methodology &amp; Analysis Guide</h3>
+            <p class="text-[11px] text-slate-500 font-medium">Shot Peening Image Recognition Engine — SEM Surface Microstructure Analysis</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeMethodologyModal()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs leading-relaxed max-h-[65vh] overflow-y-auto pr-1">
+        <div>
+          <h4 class="font-extrabold text-slate-900 text-sm mb-1">1. Coverage Estimate and Texture Map</h4>
+          <p class="text-slate-600">
+            The coverage model uses the distribution of texture across the image to estimate deformation. A patch model trained on image-level proportions supplies the local score field. Each score is interpolated at the center of its original SEM window.
+          </p>
+        </div>
+
+        <div>
+          <h4 class="font-extrabold text-slate-900 text-sm mb-1">2. Multi-Scale Feature Pipeline</h4>
+          <p class="text-slate-600 mb-2">
+            Each SEM image is normalized with local standard deviation and Gaussian spatial pooling across 11 descriptors:
+          </p>
+          <ul class="list-disc list-inside space-y-1 text-slate-600 pl-2">
+            <li><strong>Structure Tensor Coherency &amp; Direction:</strong> Measures persistence of horizontal ridges across neighborhood scales ρ = 4, 8, 16.</li>
+            <li><strong>Sato Black-Ridge Tubeness:</strong> Detects linear grooves characteristic of unpeened substrate.</li>
+            <li><strong>Fine &amp; Dimple Relief:</strong> Multi-scale bandpass difference filters measuring crater texture.</li>
+            <li><strong>Gabor Directional Filter Banks:</strong> Measures oriented energy share along horizontal and vertical angles.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="font-extrabold text-slate-900 text-sm mb-1">3. Estimated Deformation % vs. Thresholded Area %</h4>
+          <p class="text-slate-600 mb-1">
+            <strong>Estimated Deformation % (Primary Metric):</strong> The model estimate for the analyzed surface. The overlay threshold controls the displayed regions and thresholded area.
+          </p>
+          <p class="text-slate-600">
+            <strong>Thresholded Area % (Spatial Coverage):</strong> The share of the image above the selected local score cutoff. Pixel-level masks are needed to verify individual boundaries.
+          </p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 space-y-1.5">
+          <div class="font-bold text-slate-900 flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px] text-blue-600">info</span>
+            4. SEM Image Acquisition Guidelines
+          </div>
+          <ul class="list-disc list-inside space-y-1 text-slate-600 pl-1">
+            <li><strong>Format &amp; Resolution:</strong> Supports 8-bit / 16-bit grayscale <span class="font-mono-code">.tif</span>, <span class="font-mono-code">.png</span>, or <span class="font-mono-code">.jpg</span> micrographs at standard SEM dimensions (e.g., 1024×768).</li>
+            <li><strong>Automatic Info Bar Exclusion:</strong> The analysis uses the first 640 rows of standard SEM exports and excludes the bottom caption area.</li>
+            <li><strong>Gain &amp; Brightness Invariance:</strong> Local Gaussian gain normalization eliminates uneven SEM illumination gradients across specimens.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="flex justify-end items-center pt-3 border-t border-slate-100">
+        <button type="button" onclick="closeMethodologyModal()" class="px-5 py-2 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-all shadow-xs cursor-pointer">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

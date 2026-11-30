@@ -1,58 +1,105 @@
-"""Predict: python predict.py image1.tif image2.png ...   -> results/overlays/<name>_overlay.png + printed %
-Red = deformed, green = non-deformed (flip with --swap)."""
-import argparse, pickle, os, numpy as np, cv2
+"""Predict surface deformation and export a registered SEM overlay."""
+import argparse
+import glob
+from pathlib import Path
+import pickle
+
+import numpy as np
 from PIL import Image
-from sp_model import *
+
+from coverage_model import CoverageModel
+from sp_model import calibrate_pct, interpolate_patches, patch_features, CROP
+
+DEFAULT_MODEL = Path(__file__).resolve().parent / 'model' / 'spire.json'
+
+
+def load_model(path=DEFAULT_MODEL):
+    path = Path(path)
+    if path.suffix == '.json':
+        with path.open(encoding='utf-8') as file:
+            return CoverageModel.load(file)
+    with path.open('rb') as file:
+        return pickle.load(file)
+
+
+def load_image(source):
+    with Image.open(source) as image:
+        if image.mode in {'I', 'I;16', 'I;16B', 'I;16L', 'F'}:
+            values = np.asarray(image, dtype=np.float32)
+            surface = values[:CROP]
+            low, high = np.percentile(surface, (0.5, 99.5))
+            if not np.isfinite([low, high]).all() or high <= low:
+                raise ValueError('The SEM surface has no usable intensity range.')
+            return np.clip((values - low) * (255 / (high - low)), 0, 255)
+        return np.asarray(image.convert('L'), dtype=np.float32)
+
+
+def parse_threshold(value):
+    threshold = float(value)
+    if not 0 <= threshold <= 1:
+        raise ValueError('Threshold must be between 0 and 1.')
+    return threshold
+
+
 def overlay(img, prob, thr=None, alpha=0.45, swap=False, calibrate=True):
-    """
-    Generate overlay image and deformation metrics.
-    If thr is None, thr defaults to 0.50.
-    calibrate: applies centralized monotonic calibration to continuous mean probability.
-    """
-    # Continuous expected deformation % from probability density
-    raw_pct = float(100.0 * prob.mean())
-    mean_pct = calibrate_pct(raw_pct) if calibrate else raw_pct
-
-    if thr is None:
-        thr = 0.50
-    d = prob >= thr
-    binary_pct = float(100.0 * d.mean())
-
-    g = np.clip(img[:CROP], 0, 255).astype(np.uint8)
-    rgb = np.stack([g] * 3, -1).astype(np.float32)
-    red, grn = np.array([255, 0, 0]), np.array([0, 200, 0])
+    """Blend the thresholded deformation field with the original SEM surface."""
+    threshold = 0.5 if thr is None else parse_threshold(thr)
+    deformed = prob >= threshold
+    gray = np.clip(img[:prob.shape[0]], 0, 255).astype(np.uint8)
+    rgb = np.repeat(gray[..., None], 3, axis=-1)
+    red, green = np.array([255, 0, 0]), np.array([0, 200, 0])
     if swap:
-        red, grn = grn, red
-    col = np.where(d[..., None], red, grn)
-    out = (1 - alpha) * rgb + alpha * col
-    cnt, _ = cv2.findContours(d.astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
-    out = cv2.drawContours(out.astype(np.uint8).copy(), cnt, -1, (255, 255, 0), 1)
-    return out, mean_pct, binary_pct
+        red, green = green, red
+    colors = np.where(deformed[..., None], red, green)
+    result = np.rint((1 - alpha) * rgb + alpha * colors).astype(np.uint8)
+
+    # Draw boundaries between classes without outlining the edge of the ROI.
+    boundary = np.zeros(deformed.shape, dtype=bool)
+    boundary[1:] |= deformed[1:] != deformed[:-1]
+    boundary[:, 1:] |= deformed[:, 1:] != deformed[:, :-1]
+    result[boundary] = (255, 255, 0)
+    mean = float(prob.mean(dtype=np.float64) * 100)
+    return result, calibrate_pct(mean) if calibrate else mean, float(deformed.mean() * 100)
+
+
+def analyze_image(model, image, threshold=0.5, swap=False):
+    features, ys, xs = patch_features(image)
+    scores = model.patch_prob(features)
+    field = interpolate_patches(scores, ys, xs, image[:CROP].shape)
+    colored, _, area = overlay(image, field, thr=threshold, swap=swap, calibrate=False)
+    return field, scores, colored, model.predict_pct(prob_map=field, features=features), area
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Predict deformation on SEM images')
+    parser.add_argument('images', nargs='+', help='Image paths or glob patterns')
+    parser.add_argument('--model', type=Path, default=DEFAULT_MODEL)
+    parser.add_argument('--thr', type=parse_threshold, default=0.5)
+    parser.add_argument('--swap', action='store_true')
+    parser.add_argument('--out', type=Path, default=Path('results/overlays'))
+    args = parser.parse_args()
+
+    model = load_model(args.model)
+    args.out.mkdir(parents=True, exist_ok=True)
+    failed = False
+    for pattern in args.images:
+        matches = [pattern] if Path(pattern).is_file() else sorted(glob.glob(pattern))
+        if not matches:
+            print(f'[ERROR] No images match: {pattern}')
+            failed = True
+        for path in matches:
+            try:
+                image = load_image(path)
+                _, _, colored, coverage, area = analyze_image(model, image, args.thr, args.swap)
+                output = args.out / (Path(path).stem.replace(' ', '_') + '_overlay.png')
+                Image.fromarray(colored).save(output)
+                print(f'{Path(path).name}: {coverage:.1f}% deformation, '
+                      f'{area:.1f}% above threshold {args.thr:.2f} -> {output}')
+            except (ValueError, OSError, Image.DecompressionBombError) as error:
+                print(f'[ERROR] {path}: {error}')
+                failed = True
+    return int(failed)
+
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(description='Predict deformation on SEM images')
-    ap.add_argument('images', nargs='+', help='Path(s) to SEM images (.tif, .png, etc.)')
-    ap.add_argument('--model', default='model/sp_model.pkl')
-    ap.add_argument('--thr', type=float, default=0.5, help='Probability threshold for deformed overlay')
-    ap.add_argument('--swap', action='store_true')
-    ap.add_argument('--out', default='results/overlays')
-    a = ap.parse_args()
-
-    m = pickle.load(open(a.model, 'rb'))
-    os.makedirs(a.out, exist_ok=True)
-    for p in a.images:
-        if not os.path.exists(p):
-            print(f'[ERROR] File not found: {p}')
-            continue
-        img = np.array(Image.open(p).convert('L')).astype(np.float32)
-        prob = pixel_map(m, img)
-        out, mean_pct, bin_pct = overlay(img, prob, thr=a.thr, swap=a.swap)
-        
-        # Display the primary expected deformation percentage (mean_pct) as well as the thresholded percentage
-        cv2.putText(out, f'Deformed: {mean_pct:.1f}% (thr>{a.thr:.2f}: {bin_pct:.1f}%)', (12, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 3)
-        cv2.putText(out, f'Deformed: {mean_pct:.1f}% (thr>{a.thr:.2f}: {bin_pct:.1f}%)', (12, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 1)
-        
-        n = os.path.splitext(os.path.basename(p))[0].replace(' ', '_')
-        out_path = f'{a.out}/{n}_overlay.png'
-        Image.fromarray(out).save(out_path)
-        print(f'{os.path.basename(p)}: predicted deformation = {mean_pct:.1f}% (binary area at thr={a.thr}: {bin_pct:.1f}%) -> {out_path}')
+    raise SystemExit(main())

@@ -14,3 +14,8 @@ opencv-python>=4.8.0
 tifffile>=2023.7.0
 openvino>=2024.0.0
 # Note: intel-extension-for-pytorch is optional and can be installed matching your PyTorch version
+
+# The SPIRE Flask app and patch-model scripts
+scipy>=1.9.0
+scikit-image>=0.20.0
+Flask>=3.0.0

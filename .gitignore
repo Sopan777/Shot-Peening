@@ -25,3 +25,8 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Local SEM datasets and inference outputs
+data/Test sp/
+uploads/
+results/

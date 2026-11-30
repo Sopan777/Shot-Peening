@@ -24,6 +24,8 @@ def _tensor(g, rho):
 def feature_maps(img):
     if img is None or not hasattr(img, 'ndim') or img.ndim != 2:
         raise ValueError(f"Expected a 2D grayscale image array, got {type(img)} with shape {getattr(img, 'shape', None)}")
+    if img.shape[1] < PATCH:
+        raise ValueError(f'Image width must be at least {PATCH} pixels')
     if img.shape[0] < CROP:
         raise ValueError(f"Image height ({img.shape[0]}) is less than required crop height ({CROP})")
     im = _norm(img[:CROP]); g = gaussian(im, 1.0)
@@ -157,7 +159,7 @@ class LLPModel:
     def patch_prob(self, X):
         return _sig(((X - self.mu) / self.sd) @ self.w + self.b)
 
-    def predict_pct(self, img=None, prob_map=None, calibrate=True):
+    def predict_pct(self, img=None, prob_map=None, calibrate=True, features=None):
         """
         Authoritative deformation prediction function.
         Standardized across CLI, web app, benchmarks, and evaluations.
@@ -167,16 +169,26 @@ class LLPModel:
             if img is None:
                 raise ValueError("Either img or prob_map must be provided.")
             prob_map = pixel_map(self, img)
-        raw_pct = float(100.0 * np.mean(prob_map))
+        raw_pct = float(100.0 * np.mean(prob_map, dtype=np.float64))
         return calibrate_pct(raw_pct) if calibrate else raw_pct
 
-def pixel_map(model, img, smooth=1.0):
-    """Per-pixel deformation probability (H x W), from patch scores upsampled smoothly."""
-    X, ys, xs = patch_features(img)
-    P = model.patch_prob(X)
-    H, W = img[:CROP].shape
-    # Bilinear interpolation matches patch probability integral to within 0.0005%
-    full = cv2.resize(P.astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR)
+def interpolate_patches(scores, ys, xs, shape, smooth=1.0):
+    """Interpolate at the centers of the source windows in SEM pixel coordinates."""
+    height, width = shape
+    # OpenCV's even-sized box filter pools [center - 16, center + 15].
+    # Outside the supported centers, extend the nearest score to the ROI edge.
+    rows = np.interp(np.arange(height), ys - 0.5, np.arange(len(ys)))
+    cols = np.interp(np.arange(width), xs - 0.5, np.arange(len(xs)))
+    coords = np.meshgrid(rows, cols, indexing='ij', sparse=True)
+    field = ndi.map_coordinates(scores.astype(np.float32),
+                                np.broadcast_arrays(*coords), order=1, mode='nearest')
     if smooth > 0:
-        full = gaussian(full, smooth)
-    return np.clip(full, 0.0, 1.0).astype(np.float32)
+        field = gaussian(field, smooth)
+    return np.clip(field, 0.0, 1.0)
+
+
+def pixel_map(model, img, smooth=1.0):
+    """Return the registered deformation score field over the analyzed SEM area."""
+    features, ys, xs = patch_features(img)
+    scores = model.patch_prob(features)
+    return interpolate_patches(scores, ys, xs, img[:CROP].shape, smooth)
