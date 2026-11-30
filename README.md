@@ -1,161 +1,89 @@
-# Shot Peening Surface Deformation & Coverage Prediction AI
+# Shot-peening SEM deformation model
 
-An end-to-end Computer Vision & Deep Learning pipeline designed to predict **Surface Coverage Percentage (%)** from **SEM (Scanning Electron Microscope)** micrographs of shot-peened metal surfaces.
+Weakly-supervised patch-based model for estimating surface deformation percentage and producing pixel-level deformation overlays from SEM images (`.tif`, `.png`, `.jpg`).
 
-Optimized specifically for **Intel(R) Core(TM) Ultra 5 235 (3.40 GHz)**:
-- **CPU:** Fast training using **Intel IPEX** + **BFloat16** mixed precision
-- **NPU:** Ultra low-power, high-throughput deployment using **OpenVINO™**
-
----
-
-## 🔬 Model Architecture: DINOv2-B + Linear Probe
-
-- **Backbone:** Facebook's **DINOv2 (ViT-B/14)** self-supervised foundation model (trained on 142M images). Unlike ImageNet-supervised models, DINOv2 captures universal micro-textures, crater morphology, and dimple overlap without object bias.
-- **Stage 1 (Linear Probe):** The 86M-parameter vision transformer backbone is **frozen** ($\approx$ 200k trainable head parameters). Trains in **~5 to 10 minutes** on your Intel CPU with **near-zero risk of overfitting** on ~1,000 images.
-- **Stage 2 (Fine-Tuning - Optional):** Selectively unfreezes the top 4 transformer blocks with a low learning rate ($10^{-5}$) for maximum precision.
-- **Alternative Baseline:** **EfficientNet-B3** is also fully supported via configuration.
+- **Red** = deformed
+- **Green** = non-deformed (use `--swap` to invert overlay colors)
+- Each image is also scored with an overall deformation percentage.
 
 ---
 
-## 📁 Project Structure
+## 🚀 Quickstart
 
+### 1. Requirements & Environment
+Activate your Python/Conda environment and install the required dependencies:
+```bash
+pip install numpy scipy scikit-image scikit-learn opencv-python pillow pandas
 ```
-Shot-Peening/
-├── data/
-│   ├── images/               # Put your SEM .tif images here
-│   └── labels.csv            # Mapping: filename, coverage_percentage
-├── src/
-│   ├── config.py             # Central hyperparameters & hardware paths
-│   ├── dataset.py            # SEM TIFF loader, Albumentations & 70/15/15 split
-│   ├── model.py              # DINOv2-B & EfficientNet-B3 architectures
-│   ├── transforms.py         # CLAHE, rotation, blur, affine augmentations
-│   ├── train.py              # Two-stage CPU/IPEX training loop & metrics
-│   ├── evaluate.py           # MAE, RMSE, R² & scatter/residual plotting
-│   ├── predict.py            # Single-image and batch directory inference
-│   └── export_openvino.py    # OpenVINO IR exporter for Intel NPU
-├── notebooks/
-│   └── eda.py                # Image resolution inspection & CSV template builder
-├── outputs/
-│   ├── checkpoints/          # Saved model weights (.pth)
-│   ├── logs/                 # TensorBoard training curves
-│   ├── plots/                # High-res diagnostic figures
-│   └── openvino/             # Compiled OpenVINO .xml/.bin models
-├── requirements.txt
-└── README.md
+
+### 2. Training
+You can train either on the new TIF dataset, the legacy PNG dataset, or combine both:
+
+```bash
+# Train on new TIF dataset (700+ images)
+python train.py --labels data/labels_tif.csv --skip_loocv
+
+# Train on legacy PNG dataset (with leave-one-out cross-validation)
+python train.py --labels data/labels.csv --images_dir data/images
+
+# Train on combined dataset (TIF + PNG)
+python train.py --labels data/labels_combined.csv --skip_loocv
 ```
+
+> **Note on TIF vs PNG:**  
+> The model pipeline directly handles raw SEM `.tif` files (mode `P` or `L`) by cropping the caption bar (`CROP=640` rows) and converting to 8-bit grayscale internally using Pillow. **No manual conversion from TIF to PNG is required.**
+
+### 4. Interactive Web Application (Shot Peening Image Analyzer)
+Launch the modern Bosch-styled web interface with drag-and-drop SEM image upload and real-time side-by-side overlay inspection:
+```bash
+python app.py
+```
+Open **[http://127.0.0.1:5000](http://127.0.0.1:5000)** in your browser.
+- **Drag & Drop**: Ingest raw SEM `.tif` (or `.png`/`.jpg`) directly.
+- **Side-by-side Visualization**: Inspect the cropped raw image alongside the color-coded deformation overlay (red = deformed, green = original) and continuous probability heatmap.
+- **Dual Metric Readout**: Displays the continuous expected deformation percentage alongside the thresholded binary coverage area.
+- **Dynamic Threshold Slider**: Adjust the probability threshold (default `0.50`) and swap color palette in real time.
+Generate red/green overlays and print the predicted deformation percentages:
+```bash
+# Predict on one or more images (TIF, PNG, JPG)
+python predict.py "SP Over NB 05-01-26 Stn-2-3.tif"
+
+# Or batch predict across multiple images
+python predict.py "data/Test sp/SP Over NB 05-01-26*.tif"
+
+# Save overlays to a custom folder or swap red/green
+python predict.py sample.tif --out results/my_overlays --swap
+```
+Overlays are written to `results/overlays/<image_name>_overlay.png`.
 
 ---
 
-## 🚀 Quickstart Guide
-
-### 1. Installation
-
-In PowerShell or your terminal:
-
-```pwsh
-# Create and activate virtual environment (recommended)
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-*(Optional for Intel CPU maximum speed)*:
-```pwsh
-pip install intel-extension-for-pytorch
-```
+## 🧠 How it works
+1. **Caption & Gain Normalization:**  
+   The image is cropped above row 640 to discard the bottom Bosch SEM metadata caption bar. Local Gaussian normalization removes uneven beam brightness and drift.
+2. **Multi-Scale Feature Extraction:**  
+   Extracts 11 texture feature channels per pixel:
+   - Structure tensor orientations (`hz_r4`, `hz_r8`, `hz_r16`, coherence, gradient magnitude) to detect directional machining lines.
+   - Sato ridge filter for fine crack/crevice features.
+   - Bandpass relief filters at fine and dimple scales.
+   - Gabor filter bank oriented energy share.
+3. **Patch Pooling:**  
+   Box-pooled across $32 \times 32$ patches with a stride of 16 px.
+4. **Learning from Label Proportions (LLP):**  
+   Trained via logistic patch regression such that the average patch probability matches the image-level deformation fraction. No manual pixel-level masks are needed.
+5. **Pixel-Level Density:**  
+   Patch probabilities are bicubic-upsampled, inpainted, and smoothed into continuous deformation probability heatmaps.
 
 ---
 
-### 2. Prepare Your Dataset
-
-1. Place all your SEM `.tif` images into:
-   ```
-   data/images/
-   ```
-2. Create `data/labels.csv` with the image filenames and corresponding coverage percentages:
-   ```csv
-   filename,coverage_percentage
-   SP Over NB 09-05-25 Stn-1---2.tif,82.4
-   SP Over NB 09-05-25 Stn-2---2.tif,74.1
-   SP Over NB 14-02-26 Stn-1-3.tif,91.8
-   ...
-   ```
-   *Tip:* If you haven't created your CSV yet, run the EDA tool below. It will automatically detect your images and generate a `labels_template.csv` for you!
+## 📁 Datasets in `data/`
+- `data/labels_tif.csv`: 702 valid labeled SEM `.tif` images from `data/Test sp/` (deformation labels: 40% to 100%).
+- `data/labels.csv`: 17 legacy `.png` images from initial trials (10% to 100%).
+- `data/labels_combined.csv`: Unified dataset containing both legacy PNG and new TIF samples (719 labeled images).
+- `data/Test sp/`: Directory containing SEM `.tif` images (`1024x768`, 8-bit palette).
 
 ---
 
-### 3. Exploratory Data Analysis & Verification
-
-Inspect image dimensions, bit depth, and coverage label distribution:
-
-```pwsh
-python notebooks/eda.py
-```
-
----
-
-### 4. Train the Model (Stage 1: Linear Probe)
-
-Train the regression head on your Intel CPU:
-
-```pwsh
-python -m src.train --model dinov2_base --epochs1 25 --batch_size 8
-```
-
-- TensorBoard monitoring:
-  ```pwsh
-  tensorboard --logdir outputs/logs
-  ```
-- Checkpoints will automatically be saved to `outputs/checkpoints/best_model.pth`.
-
----
-
-### 5. Evaluate Accuracy & Generate Diagnostic Plots
-
-Calculate test set **MAE**, **RMSE**, and **$R^2$**, and generate publication-ready plots:
-
-```pwsh
-python -m src.evaluate
-```
-
-Plots generated in `outputs/plots/`:
-- `scatter_predicted_vs_actual.png` (Visualizes $R^2$ correlation against the ideal 45° line)
-- `residual_distribution.png` (Validates Gaussian zero-mean error distribution)
-- `test_predictions_detailed.csv` (Ranks samples by largest prediction discrepancy for error analysis)
-
----
-
-### 6. Predict on New Images
-
-#### Single SEM Image:
-```pwsh
-python -m src.predict --image "data/images/sample.tif"
-```
-
-Output:
-```
-=======================================================
-Image:          sample.tif
-Coverage:       89.45%
-Interpretation: Nominal full coverage (High density overlapping dimples)
-=======================================================
-```
-
-#### Batch Folder of Images:
-```pwsh
-python -m src.predict --folder "C:/path/to/new_batch/" --output_csv "batch_results.csv"
-```
-
----
-
-### 7. Deploy to Intel Core Ultra NPU (OpenVINO)
-
-Export your trained PyTorch checkpoint into OpenVINO Intermediate Representation (IR) and benchmark inference latency on the NPU:
-
-```pwsh
-python -m src.export_openvino
-```
-
-This compiles `outputs/openvino/shot_peening_coverage.xml` specifically targeted for your Intel NPU accelerator.
+## 📊 Model Output & Accuracy
+- **Trained Model Artifact:** Saved to `model/sp_model.pkl`.
+- Evaluated against weakly supervised labels; features align with physical shot-peening marks (machining textures drive patches toward non-deformed, dimpled/pitted areas drive patches toward deformed).
