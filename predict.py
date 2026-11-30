@@ -48,9 +48,8 @@ def overlay(img, prob, thr=None, alpha=0.45, swap=False, calibrate=True):
     gray = np.clip(img[:prob.shape[0]], 0, 255).astype(np.uint8)
     rgb = np.repeat(gray[..., None], 3, axis=-1)
     red, green = np.array([255, 0, 0]), np.array([0, 200, 0])
-    if swap:
-        red, green = green, red
-    colors = np.where(deformed[..., None], red, green)
+    deformed_color, original_color = (red, green) if swap else (green, red)
+    colors = np.where(deformed[..., None], deformed_color, original_color)
     result = np.rint((1 - alpha) * rgb + alpha * colors).astype(np.uint8)
 
     # Draw boundaries between classes without outlining the edge of the ROI.
@@ -75,7 +74,7 @@ def main():
     parser.add_argument('images', nargs='+', help='Image paths or glob patterns')
     parser.add_argument('--model', type=Path, default=DEFAULT_MODEL)
     parser.add_argument('--thr', type=parse_threshold, default=0.5)
-    parser.add_argument('--swap', action='store_true')
+    parser.add_argument('--swap', action='store_true', help='Use red for deformed surface')
     parser.add_argument('--out', type=Path, default=Path('results/overlays'))
     args = parser.parse_args()
 

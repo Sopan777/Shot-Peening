@@ -17,7 +17,7 @@ python predict.py "data/Test sp/*.tif" --thr 0.55 --out results/overlays
 ```
 
 - **Estimated deformation** uses image-wide texture statistics from the 640-row surface region. The overlay threshold does not affect the estimate.
-- **Thresholded area** reports the fraction of the region whose patch score meets the selected cutoff. The red/green overlay is registered to the original patch centers, and yellow shows transitions between the two score classes.
+- **Thresholded area** reports the fraction of the region whose patch score meets the selected cutoff. The overlay uses green for deformed surface, red for original surface, and yellow for the boundary between them. Select Swap Palette or pass `--swap` to reverse red and green.
 - **Local score heatmap** shows relative deformation scores. The local model uses image-level labels. Pixel-level annotations are needed to measure segmentation accuracy.
 - Use the standard SEM export geometry and magnification used in training, typically a 1024 × 768 image at 500×. The first 640 rows are analyzed. TIFF, PNG, JPEG and BMP are supported. For high-bit-depth grayscale images, intensity is scaled using percentiles from the analyzed region.
 

@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 from app import app
-from predict import analyze_image, load_image, load_model
+from predict import analyze_image, load_image, load_model, overlay
 from sp_model import interpolate_patches
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +62,16 @@ class PredictionTests(unittest.TestCase):
         reference = analyze_image(model, image, 0.5)
         self.assertEqual(reference[3], coverage)
         self.assertGreaterEqual(reference[4], area)
+
+    def test_overlay_palette_and_swap(self):
+        image = np.zeros((1, 4), dtype=np.uint8)
+        scores = np.array([[0.8, 0.8, 0.2, 0.2]])
+        default, coverage, area = overlay(image, scores, alpha=1)
+        swapped, swapped_coverage, swapped_area = overlay(image, scores, alpha=1, swap=True)
+
+        np.testing.assert_array_equal(default[0], [[0, 200, 0], [0, 200, 0], [255, 255, 0], [255, 0, 0]])
+        np.testing.assert_array_equal(swapped[0], [[255, 0, 0], [255, 0, 0], [255, 255, 0], [0, 200, 0]])
+        self.assertEqual((coverage, area), (swapped_coverage, swapped_area))
 
     def test_invalid_threshold_returns_client_error(self):
         response = app.test_client().post(
