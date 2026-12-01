@@ -78,9 +78,9 @@ def extract_record(record):
     return extract(*record)
 
 
-def fit_coverage(descriptors, labels, local_model):
+def fit_coverage(descriptors, labels, local_model, weight_power=0.3):
     # Partial inverse-frequency weighting protects underrepresented coverage ranges.
-    weight = compute_sample_weights(labels) ** 0.3
+    weight = compute_sample_weights(labels) ** weight_power
     center = descriptors.mean(axis=0)
     scale = descriptors.std(axis=0)
     scale[scale <= 1e-12] = 1

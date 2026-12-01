@@ -30,9 +30,11 @@ class CoverageModel(LLPModel):
             if img is None:
                 raise ValueError('Coverage estimation requires the SEM image or its patch features.')
             features = patch_features(img)[0]
-        desc = describe_texture(features)
-        normalized = (desc - self.center) / self.scale
-        return float(np.clip(normalized @ self.weights + self.intercept, 0, 100))
+        return float(self.predict_descriptors(describe_texture(features)))
+
+    def predict_descriptors(self, descriptors):
+        normalized = (descriptors - self.center) / self.scale
+        return np.clip(normalized @ self.weights + self.intercept, 0, 100)
 
     @classmethod
     def load(cls, file):

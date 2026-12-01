@@ -44,3 +44,7 @@ python -m unittest discover -s tests -v
 ```
 
 The original LLP training and benchmark scripts use `model/sp_model.pkl`. The earlier DINOv2/OpenVINO pipeline remains in `src/` and uses its dependencies from `requirements.txt`.
+
+## Coverage model experiments
+
+See the [coverage validation guide](docs/coverage-validation.md) for archive reconciliation, grouped model comparisons, reserved-session testing, and expert-mask overlay evaluation.
