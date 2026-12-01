@@ -1,21 +1,21 @@
-from pathlib import Path
-import os
 import torch
 
+from spire.paths import DATA_DIR, ROOT_DIR
+
 # ==================== PATH CONFIGURATION ====================
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = PROJECT_ROOT / "data"
 IMAGE_DIR = DATA_DIR / "images"
 LABELS_FILE = DATA_DIR / "labels.csv"
+if not LABELS_FILE.is_file():
+    LABELS_FILE = DATA_DIR / "legacy" / "labels.csv"
 
-# Fallback to repository "Shot Pinning" folder if data/images contains no image files
-alt_image_dir = PROJECT_ROOT / "Shot Pinning"
+# Fallback to bundled legacy calibration images if data/images contains no image files
+alt_image_dir = DATA_DIR / "legacy" / "images"
 image_extensions = ["*.tif", "*.tiff", "*.png", "*.jpg", "*.jpeg"]
 has_images = any(len(list(IMAGE_DIR.glob(ext))) > 0 for ext in image_extensions) if IMAGE_DIR.exists() else False
 if alt_image_dir.exists() and not has_images:
     IMAGE_DIR = alt_image_dir
 
-OUTPUT_DIR = PROJECT_ROOT / "outputs"
+OUTPUT_DIR = ROOT_DIR / "outputs"
 CHECKPOINT_DIR = OUTPUT_DIR / "checkpoints"
 LOG_DIR = OUTPUT_DIR / "logs"
 PLOT_DIR = OUTPUT_DIR / "plots"

@@ -1,7 +1,6 @@
 import argparse
 import sys
 from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parent.parent))
 from typing import List, Union
 
 import numpy as np
@@ -9,9 +8,9 @@ import pandas as pd
 from PIL import Image
 import torch
 
-from src import config
-from src.model import build_model
-from src.transforms import get_val_transforms
+from legacy.dinov2 import config
+from legacy.dinov2.model import build_model
+from legacy.dinov2.transforms import get_val_transforms
 
 def load_inference_model(checkpoint_path: Path, device: torch.device):
     """Loads model weights for inference."""

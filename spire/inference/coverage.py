@@ -3,7 +3,7 @@ import json
 
 import numpy as np
 
-from sp_model import LLPModel, patch_features
+from spire.inference.texture import LLPModel, patch_features
 
 
 def describe_texture(features):

@@ -1,10 +1,11 @@
-import os, sys, re, pickle, numpy as np, pandas as pd
+import os, re, pickle, numpy as np, pandas as pd
 from PIL import Image
 from sklearn.model_selection import GroupKFold
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, BASE_DIR)
-import sp_model
+from spire.paths import ROOT_DIR
+
+BASE_DIR = ROOT_DIR
+from spire.inference import texture as sp_model
 
 # Load cleaned dataset
 df = pd.read_csv(os.path.join(BASE_DIR, 'data', 'labels_tif.csv')).dropna(subset=['deformation_pct'])

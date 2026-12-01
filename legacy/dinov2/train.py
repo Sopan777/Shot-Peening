@@ -1,9 +1,7 @@
-import sys
 import argparse
 import json
 import time
 from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parent.parent))
 from typing import Dict, Any
 
 import numpy as np
@@ -13,10 +11,10 @@ from torch.utils.data import DataLoader
 from torch.utils.tensorboard import SummaryWriter
 from tqdm import tqdm
 
-from src import config
-from src.dataset import prepare_datasets
-from src.transforms import get_train_transforms, get_val_transforms
-from src.model import build_model
+from legacy.dinov2 import config
+from legacy.dinov2.dataset import prepare_datasets
+from legacy.dinov2.transforms import get_train_transforms, get_val_transforms
+from legacy.dinov2.model import build_model
 
 def evaluate(model: nn.Module, data_loader: DataLoader, criterion: nn.Module, device: torch.device) -> Dict[str, float]:
     """Runs evaluation on validation or test set, returns metrics in true % coverage units."""

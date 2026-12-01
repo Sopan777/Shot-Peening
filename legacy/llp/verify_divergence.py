@@ -1,13 +1,14 @@
-import pickle, os, sys, numpy as np
+import pickle, os, numpy as np
 import cv2
 from skimage.filters import gaussian
 from PIL import Image
 
-BASE_DIR = r'C:\Users\cho2na\Desktop\sp_deformation_model'
-sys.path.insert(0, BASE_DIR)
-import sp_model
+from spire.paths import ROOT_DIR
 
-m = pickle.load(open(os.path.join(BASE_DIR, 'model', 'sp_model.pkl'), 'rb'))
+BASE_DIR = ROOT_DIR
+from spire.inference import texture as sp_model
+
+m = pickle.load(open(os.path.join(BASE_DIR, 'models', 'sp_model.pkl'), 'rb'))
 sample_file = os.path.join(BASE_DIR, 'data', 'Test sp', 'SP Over NB 23-09-26 Stn-4-3.tif')
 img = np.array(Image.open(sample_file).convert('L')).astype(np.float32)
 

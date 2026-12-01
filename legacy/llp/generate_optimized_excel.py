@@ -8,18 +8,19 @@ Calculates:
 5. Thresholded Area at 0.50
 Saves directly into an updated Excel workbook with full formatting.
 """
-import os, sys, pickle, time
+import os, pickle, time
 import numpy as np
 import pandas as pd
 from PIL import Image
 
-BASE_DIR = r'C:\Users\cho2na\Desktop\sp_deformation_model'
+from spire.paths import ROOT_DIR
+
+BASE_DIR = ROOT_DIR
 CSV_PATH = os.path.join(BASE_DIR, 'data', 'labels_tif.csv')
-MODEL_PATH = os.path.join(BASE_DIR, 'model', 'sp_model.pkl')
+MODEL_PATH = os.path.join(BASE_DIR, 'models', 'sp_model.pkl')
 EXCEL_OUTPUT = os.path.join(BASE_DIR, 'results', 'optimized_deformation_predictions.xlsx')
 
-sys.path.insert(0, BASE_DIR)
-from sp_model import pixel_map
+from spire.inference.texture import pixel_map
 
 print("=" * 70)
 print("GENERATING OPTIMIZED BENCHMARK ACROSS ALL 702 IMAGES")

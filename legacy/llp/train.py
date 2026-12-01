@@ -1,5 +1,5 @@
-"""Train:  python train.py --labels data/labels_tif.csv
-           python train.py --labels data/labels.csv --images_dir data/images/
+"""Train:  python -m legacy.llp.train --labels data/labels_tif.csv
+           python -m legacy.llp.train --labels data/labels.csv --images_dir data/images/
 
 labels CSV columns: file, deformation_pct  [, source]
   - 'file' may be an absolute path OR a filename relative to --images_dir.
@@ -7,11 +7,12 @@ labels CSV columns: file, deformation_pct  [, source]
   - Missing files are skipped with a warning.
   - Use --also_labels / --also_dir to fold in a second CSV (e.g. old PNG set).
 
-Prints leave-one-image-out error, saves model/sp_model.pkl
+Prints leave-one-image-out error, saves models/sp_model.pkl
 """
 import argparse, pickle, sys, numpy as np, pandas as pd, os
 from PIL import Image
-from sp_model import *
+from spire.inference.texture import LLPModel, patch_features
+from spire.paths import MODEL_DIR
 
 # ── argument parser ────────────────────────────────────────────────────────────
 ap = argparse.ArgumentParser(description='Train SP deformation model')
@@ -120,7 +121,9 @@ else:
 # ── final model on all data ───────────────────────────────────────────────────
 print(f'\n=== Training final model on {len(X)} images (balanced={a.balanced}) ===')
 model = LLPModel(a.l2, balanced=a.balanced).fit(X, y)
-os.makedirs('model', exist_ok=True)
-pickle.dump(model, open('model/sp_model.pkl', 'wb'))
-print('Saved  model/sp_model.pkl')
+MODEL_DIR.mkdir(parents=True, exist_ok=True)
+model_path = MODEL_DIR / 'sp_model.pkl'
+with model_path.open('wb') as file:
+    pickle.dump(model, file)
+print(f'Saved {model_path}')
 

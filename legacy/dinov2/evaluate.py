@@ -1,8 +1,6 @@
-import sys
 import argparse
 import json
 from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,10 +12,10 @@ from PIL import Image
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from src import config
-from src.dataset import prepare_datasets
-from src.model import build_model
-from src.transforms import get_val_transforms
+from legacy.dinov2 import config
+from legacy.dinov2.dataset import prepare_datasets
+from legacy.dinov2.model import build_model
+from legacy.dinov2.transforms import get_val_transforms
 
 def run_evaluation(
     checkpoint_path: Path,

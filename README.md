@@ -5,14 +5,14 @@ SPIRE estimates surface deformation from SEM images and overlays a local deforma
 ## Run on CPU
 
 ```bash
-python -m pip install -r requirements-spire.txt
+python -m pip install -r requirements/runtime.txt
 python app.py
 ```
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000) and upload a SEM image or select the sample. The bundled model is ready for inference. For batch use:
 
 ```bash
-python predict.py "SP Over NB 05-01-26 Stn-2-3.tif"
+python predict.py "data/samples/SP Over NB 05-01-26 Stn-2-3.tif"
 python predict.py "data/Test sp/*.tif" --thr 0.55 --out results/overlays
 ```
 
@@ -34,16 +34,32 @@ The bundled image-level model was trained on the 702 labeled TIFFs paired by fil
 Only one labeled image was below 50% coverage. Performance below 50% remains unverified. The archive images and label records used to fit the released model are supplied separately.
 
 ```bash
-python train_coverage.py --labels path/to/labels_tif.csv --archives part_001.zip part_002.zip part_003.zip --benchmark --jobs 4
+python -m spire.training.train_coverage --labels path/to/labels_tif.csv --archives part_001.zip part_002.zip part_003.zip --benchmark --jobs 4
 ```
 
-The CSV needs `file` and `deformation_pct` columns. Supply a `session` column if the filenames lack an acquisition date. For an extracted dataset, replace `--archives …` with `--images-dir path/to/images`. The benchmark prints held-out metrics before training the release model on all matched rows. The CLI and web app load `model/spire.json` by default. Use `python predict.py ... --model model/sp_model.pkl` to run the original image-level estimator with the registered overlay. Load legacy pickle files only from trusted sources.
+The CSV needs `file` and `deformation_pct` columns. Supply a `session` column if the filenames lack an acquisition date. For an extracted dataset, replace `--archives …` with `--images-dir path/to/images`. The benchmark prints held-out metrics before training the release model on all matched rows. The CLI and web app load `models/spire.json` by default. Use `python predict.py ... --model models/sp_model.pkl` to run the original image-level estimator with the registered overlay. Load legacy pickle files only from trusted sources.
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The original LLP training and benchmark scripts use `model/sp_model.pkl`. The earlier DINOv2/OpenVINO pipeline remains in `src/` and uses its dependencies from `requirements.txt`.
+## Repository layout
+
+| Location | Contents |
+| --- | --- |
+| `spire/inference/` | Image preparation, deformation estimation, and overlays |
+| `spire/web/` | Flask application, templates, and static assets |
+| `spire/training/` | Training, archive audits, benchmarks, and mask validation |
+| `models/` | Bundled coverage model and historical patch weights |
+| `data/samples/` | SEM images for manual checks and tests |
+| `data/legacy/` | Reference images and labels for the historical DINOv2 pipeline |
+| `legacy/` | Historical LLP and DINOv2 experiments and reports |
+| `requirements/` | Runtime, training, and legacy dependency sets |
+| `tests/` and `docs/` | Automated tests and validation instructions |
+
+Run historical commands as modules from the repository root, for example
+`python -m legacy.llp.train --help` or `python -m legacy.dinov2.predict --help`.
+The historical DINOv2 pipeline uses `requirements/legacy.txt` and its original local checkpoint directory under `outputs/`. Historical LLP benchmarks expect their original lab exports.
 
 ## Coverage model experiments
 

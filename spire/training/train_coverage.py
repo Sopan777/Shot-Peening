@@ -11,9 +11,9 @@ import cv2
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-from coverage_model import CoverageModel, describe_texture
-from predict import load_image, load_model
-from sp_model import CROP, LLPModel, calibrate_pct, compute_sample_weights, patch_features
+from spire.inference.coverage import CoverageModel, describe_texture
+from spire.inference.predict import DEFAULT_MODEL, load_image, load_model
+from spire.inference.texture import CROP, LLPModel, calibrate_pct, compute_sample_weights, patch_features
 
 
 def load_records(labels_path, images_dir, archives):
@@ -132,8 +132,8 @@ def main():
     sources = parser.add_mutually_exclusive_group(required=True)
     sources.add_argument('--images-dir', type=Path)
     sources.add_argument('--archives', type=Path, nargs='+')
-    parser.add_argument('--local-model', type=Path, default=Path('model/sp_model.pkl'))
-    parser.add_argument('--out', type=Path, default=Path('model/spire.json'))
+    parser.add_argument('--local-model', type=Path, default=DEFAULT_MODEL.with_name('sp_model.pkl'))
+    parser.add_argument('--out', type=Path, default=DEFAULT_MODEL)
     parser.add_argument('--jobs', type=int, default=1)
     parser.add_argument('--benchmark', action='store_true')
     args = parser.parse_args()

@@ -11,11 +11,11 @@ from zipfile import ZipFile
 import cv2
 import numpy as np
 
-from coverage_manifest import FIELDS, assign_groups, read_csv
-from coverage_model import describe_texture
-from predict import DEFAULT_MODEL, load_image, load_model
-from sp_model import compute_sample_weights, patch_features
-from train_coverage import fit_coverage
+from spire.training.coverage_manifest import FIELDS, assign_groups, read_csv
+from spire.inference.coverage import describe_texture
+from spire.inference.predict import DEFAULT_MODEL, load_image, load_model
+from spire.inference.texture import compute_sample_weights, patch_features
+from spire.training.train_coverage import fit_coverage
 
 CANDIDATES = ('ridge', 'ridge_unweighted', 'ridge_calibrated', 'catboost', 'catboost_weighted')
 

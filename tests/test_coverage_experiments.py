@@ -6,9 +6,9 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from benchmark_coverage import load_cohort, summarize
-from coverage_manifest import FIELDS, assign_groups, build_manifest
-from validate_overlay import mask_metrics
+from spire.training.benchmark_coverage import load_cohort, summarize
+from spire.training.coverage_manifest import FIELDS, assign_groups, build_manifest
+from spire.training.validate_overlay import mask_metrics
 
 
 class ExperimentTests(unittest.TestCase):

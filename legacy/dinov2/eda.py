@@ -1,7 +1,5 @@
-import sys
 import argparse
 from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
 import pandas as pd
@@ -9,7 +7,7 @@ from PIL import Image
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from src import config
+from legacy.dinov2 import config
 
 def inspect_dataset(image_dir: Path, labels_csv: Path):
     """
@@ -57,7 +55,7 @@ def inspect_dataset(image_dir: Path, labels_csv: Path):
         print(f"[*] Total rows in CSV: {len(df)}")
 
         # Auto-detect label col
-        from src.dataset import find_label_column, find_filename_column
+        from legacy.dinov2.dataset import find_label_column, find_filename_column
         try:
             label_col = find_label_column(df)
             fname_col = find_filename_column(df)

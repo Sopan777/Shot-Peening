@@ -6,9 +6,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from coverage_manifest import read_csv
-from predict import DEFAULT_MODEL, load_image, load_model, parse_threshold
-from sp_model import pixel_map
+from spire.training.coverage_manifest import read_csv
+from spire.inference.predict import DEFAULT_MODEL, load_image, load_model, parse_threshold
+from spire.inference.texture import pixel_map
 
 
 def load_mask(path, image_shape, roi_shape):

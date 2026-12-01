@@ -1,11 +1,12 @@
-import os, sys, pickle, numpy as np, pandas as pd
+import os, pickle, numpy as np, pandas as pd
 from PIL import Image
 
-BASE_DIR = r'C:\Users\cho2na\Desktop\sp_deformation_model'
-sys.path.insert(0, BASE_DIR)
-import sp_model
+from spire.paths import ROOT_DIR
 
-m = pickle.load(open(os.path.join(BASE_DIR, 'model', 'sp_model.pkl'), 'rb'))
+BASE_DIR = ROOT_DIR
+from spire.inference import texture as sp_model
+
+m = pickle.load(open(os.path.join(BASE_DIR, 'models', 'sp_model.pkl'), 'rb'))
 
 df = pd.read_excel(os.path.join(BASE_DIR, 'results', 'threshold_vs_expected_benchmark.xlsx'), sheet_name='All 702 Image Details')
 df['Abs_Diff'] = np.abs(df['Deformation Expected %'] - df['Actual Deformation %'])

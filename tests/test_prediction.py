@@ -8,11 +8,11 @@ import numpy as np
 from PIL import Image
 
 from app import app
-from predict import analyze_image, load_image, load_model, overlay
-from sp_model import interpolate_patches
+from predict import DEFAULT_MODEL, analyze_image, load_image, load_model, overlay
+from spire.inference.texture import interpolate_patches, LLPModel
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE = ROOT / 'SP Over NB 05-01-26 Stn-2-3.tif'
+SAMPLE = ROOT / 'data' / 'samples' / 'SP Over NB 05-01-26 Stn-2-3.tif'
 
 
 class PredictionTests(unittest.TestCase):
@@ -58,10 +58,20 @@ class PredictionTests(unittest.TestCase):
                 self.assertEqual(decoded.size, (1024, 640))
                 if name == 'overlay_image':
                     np.testing.assert_array_equal(np.asarray(decoded), overlay)
-        self.assertEqual(app.test_client().get('/').status_code, 200)
         reference = analyze_image(model, image, 0.5)
         self.assertEqual(reference[3], coverage)
         self.assertGreaterEqual(reference[4], area)
+
+    def test_web_assets_sample_and_historical_model_path(self):
+        with app.test_client() as client:
+            self.assertEqual(client.get('/').status_code, 200)
+            with client.get('/static/images/spire_icon.png') as icon:
+                self.assertEqual(icon.status_code, 200)
+            with client.get(f'/api/sample/{SAMPLE.name}') as sample:
+                self.assertEqual(sample.status_code, 200)
+                self.assertEqual(sample.data, SAMPLE.read_bytes())
+        legacy_path = DEFAULT_MODEL.parent.with_name('model') / 'sp_model.pkl'
+        self.assertIsInstance(load_model(legacy_path), LLPModel)
 
     def test_overlay_palette_and_swap(self):
         image = np.zeros((1, 4), dtype=np.uint8)

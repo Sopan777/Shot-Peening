@@ -1,8 +1,10 @@
 import pandas as pd
 import numpy as np
 
-f_orig = r'C:\Users\cho2na\Desktop\sp_deformation_model\results\threshold_vs_expected_benchmark.xlsx'
-f_upd  = r'C:\Users\cho2na\Desktop\sp_deformation_model\results\threshold_vs_expected_benchmark_updated.xlsx'
+from spire.paths import ROOT_DIR
+
+f_orig = ROOT_DIR / 'results' / 'threshold_vs_expected_benchmark.xlsx'
+f_upd  = ROOT_DIR / 'results' / 'threshold_vs_expected_benchmark_updated.xlsx'
 
 df_orig = pd.read_excel(f_orig, sheet_name='All 702 Image Details')
 df_upd  = pd.read_excel(f_upd, sheet_name='All 702 Image Details')

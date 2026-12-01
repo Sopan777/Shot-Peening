@@ -2,12 +2,13 @@
 Comparative Evaluation: Baseline (unweighted) vs Upgraded (balanced sample weighting).
 Evaluates 5-fold GroupKFold by specimen date.
 """
-import pandas as pd, os, numpy as np, pickle, sys, re
+import pandas as pd, os, numpy as np, pickle, re
 from PIL import Image
 
-BASE = r'C:\Users\cho2na\Desktop\sp_deformation_model'
-sys.path.insert(0, BASE)
-from sp_model import patch_features, LLPModel
+from spire.paths import ROOT_DIR
+
+BASE = ROOT_DIR
+from spire.inference.texture import patch_features, LLPModel
 
 df = pd.read_csv(os.path.join(BASE, 'data', 'labels_tif.csv'))
 df = df.dropna(subset=['deformation_pct'])
@@ -30,7 +31,7 @@ for i, (_, row) in enumerate(df.iterrows()):
 y_all = np.array(y_all)
 
 # Load baseline predictions if available
-baseline_path = os.path.join(BASE, 'model', 'cv_preds_baseline.npy')
+baseline_path = os.path.join(BASE, 'models', 'cv_preds_baseline.npy')
 if os.path.exists(baseline_path):
     preds_baseline = np.load(baseline_path)
 else:
@@ -50,8 +51,8 @@ for fold, (tr_idx, te_idx) in enumerate(gkf.split(X_all, y_all, groups), 1):
 # Train final upgraded model on full dataset
 print('\nFitting final upgraded model on entire 702 image set...')
 m_final = LLPModel(l2=0.0001, balanced=True).fit(X_all, y_all)
-pickle.dump(m_final, open(os.path.join(BASE, 'model', 'sp_model.pkl'), 'wb'))
-print('Saved upgraded model to model/sp_model.pkl')
+pickle.dump(m_final, open(os.path.join(BASE, 'models', 'sp_model.pkl'), 'wb'))
+print('Saved upgraded model to models/sp_model.pkl')
 
 print('\n' + '='*70)
 print('COMPARATIVE EVALUATION RESULTS (5-Fold Group CV)')

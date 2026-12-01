@@ -1,13 +1,11 @@
-import sys
 import argparse
 import time
 from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parent.parent))
 import numpy as np
 import torch
 
-from src import config
-from src.model import build_model
+from legacy.dinov2 import config
+from legacy.dinov2.model import build_model
 
 def export_openvino(checkpoint_path: Path, output_dir: Path, image_size: int = 224):
     """
