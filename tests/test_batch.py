@@ -13,6 +13,7 @@ from PIL.TiffImagePlugin import ImageFileDirectory_v2
 from app import app
 from spire.inference.batch import detect_magnification, sem_metadata
 
+EXPORT_FIELDS = ('date', 'estimated_deformation_pct', 'file_name', 'file_path')
 SAMPLE = Path(__file__).resolve().parents[1] / 'data' / 'samples' / 'SP Over NB 05-01-26 Stn-2-3.tif'
 
 
@@ -61,13 +62,13 @@ class BatchTests(unittest.TestCase):
                     with client.get(status['download_url']) as download:
                         self.assertEqual(download.status_code, 200)
                         self.assertEqual(download.data, Path(status['power_bi_path']).read_bytes())
-                        rows = list(csv.DictReader(io.StringIO(download.data.decode('utf-8-sig'))))
-        predicted, = [row for row in rows if row['status'] == 'predicted']
-        self.assertEqual(predicted['relative_path'], 'station/station.tif')
-        self.assertEqual(float(predicted['magnification_x']), 500.0)
-        self.assertEqual(float(predicted['overlay_threshold']), 0.65)
-        self.assertAlmostEqual(sum(float(predicted[key]) for key in
-                                   ('estimated_deformation_pct', 'estimated_original_pct')), 100.0)
+                        export = csv.DictReader(io.StringIO(download.data.decode('utf-8-sig')))
+                        self.assertEqual(tuple(export.fieldnames), EXPORT_FIELDS)
+                        predicted, = list(export)
+            self.assertEqual(predicted['file_path'], str(nested.resolve() / 'station.tif'))
+            self.assertEqual(predicted['file_name'], 'station.tif')
+            self.assertRegex(predicted['date'], r'^\d{4}-\d{2}-\d{2}$')
+            self.assertGreater(float(predicted['estimated_deformation_pct']), 0)
 
     def test_browser_folder_exports_without_server_folder_config(self):
         with TemporaryDirectory() as temp, patch.dict(
@@ -75,7 +76,7 @@ class BatchTests(unittest.TestCase):
             with app.test_client() as client:
                 self.assertIn(b'webkitdirectory', client.get('/').data)
                 started = client.post('/api/batches/browser', json={
-                    'total': 2, 'threshold': '0.65', 'caption_ocr': False, 'predictions_only': True,
+                    'total': 2, 'threshold': '0.65', 'caption_ocr': False,
                 })
                 self.assertEqual(started.status_code, 201)
                 job = started.json
@@ -97,10 +98,11 @@ class BatchTests(unittest.TestCase):
                 self.assertEqual(client.get(job['status_url']).json['download_url'], done['download_url'])
                 with client.get(done['download_url']) as response:
                     self.assertEqual(response.status_code, 200)
-                    (row,) = csv.DictReader(io.StringIO(response.data.decode('utf-8-sig')))
-                self.assertEqual(row['relative_path'], 'SEM/station/original.tif')
-                self.assertEqual(row['source_path'], '')
-                self.assertEqual(float(row['overlay_threshold']), 0.65)
+                    export = csv.DictReader(io.StringIO(response.data.decode('utf-8-sig')))
+                    self.assertEqual(tuple(export.fieldnames), EXPORT_FIELDS)
+                    row, = list(export)
+                self.assertEqual(row['file_path'], 'SEM/station/original.tif')
+                self.assertEqual(row['file_name'], 'original.tif')
 
 
 if __name__ == '__main__':

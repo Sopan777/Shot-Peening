@@ -33,7 +33,7 @@ def batch_settings(data):
     if not isinstance(data, dict):
         raise ValueError('Enter valid batch settings.')
     settings = {'threshold': parse_threshold(data.get('threshold', 0.5))}
-    for key, default in (('recursive', True), ('caption_ocr', True), ('predictions_only', False)):
+    for key, default in (('recursive', True), ('caption_ocr', True)):
         value = data.get(key, default)
         if not isinstance(value, bool):
             raise ValueError('Enter valid batch settings.')
@@ -205,7 +205,7 @@ def register_batch_routes(app, get_model, model_path):
                     progress[row['status']] += 1
                     yield row
 
-            write_csv(directory / 'predictions.csv', rows(), options['predictions_only'])
+            write_csv(directory / 'predictions.csv', rows())
             state = complete_batch(directory, progress)
             shutil.rmtree(directory / 'rows', ignore_errors=True)
         return status_payload(job_id, state)

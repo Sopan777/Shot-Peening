@@ -73,12 +73,12 @@ See the [coverage validation guide](docs/coverage-validation.md) for archive rec
 
 ## Batch analysis and Power BI
 
-Open **Batch analysis · 500× SEM**, choose a folder in the browser, set the overlay threshold and CSV options, and select **Run batch**. You can include subfolders and enable caption reading. Browser-selected images are sent individually to SPIRE for analysis. The report contains their relative filenames and paths.
+Open **Batch analysis · 500× SEM**, choose a folder in the browser, set the overlay threshold and scan options, and select **Run batch**. You can include subfolders and enable caption reading. Browser-selected images are sent individually to SPIRE for analysis. The report contains their relative filenames and paths.
 
 For a shared folder that the SPIRE server can already read, optionally set `SPIRE_BATCH_ROOT` before launching the application. The UI then offers a **Shared server folder** mode that accepts a path within that root.
 
-SPIRE checks SEM magnification metadata first, then explicit filename markings such as `500x`. For files lacking both, it reads the SEM caption when Tesseract is installed and on PATH. Set `SPIRE_TESSERACT` to the executable path if needed. The CSV records the magnification source and marks unknown readings as `unverified`. Prediction rows include estimated deformation, estimated original surface, thresholded deformation area, image dimensions, source, and timestamps. Percentages are on a 0–100 scale.
+SPIRE checks SEM magnification metadata first, then explicit filename markings such as `500x`. For files lacking both, it reads the SEM caption when Tesseract is installed and on PATH. Set `SPIRE_TESSERACT` to the executable path if needed. The batch summary shows checked, skipped, unverified, and failed images. The CSV contains only successful 500× predictions and four columns: `date` (UTC analysis date, YYYY-MM-DD), `estimated_deformation_pct` (0–100), `file_name`, and `file_path`. Browser uploads use a relative path from the folder selection. Shared-folder batches use the full source path.
 
 Download a batch CSV from the page, or use the fixed `results/batch/spire_predictions_latest.csv` path shown under **Connect to Power BI** after a batch completes. To place the fixed CSV on a shared location, set `SPIRE_BATCH_OUTPUT` to a folder writable by SPIRE and readable by Power BI. Each run also retains its own CSV under `runs/`.
 
-In **Power BI Desktop**, choose **Get Data → Text/CSV**, select the fixed CSV, and filter `status` to `predicted` for prediction visuals. Refresh after each run to read the latest CSV. For scheduled refresh in Power BI Service, configure an on-premises data gateway if the service cannot access the file directly.
+In **Power BI Desktop**, choose **Get Data → Text/CSV** and select the fixed CSV. Refresh after each run to read the latest CSV. For scheduled refresh in Power BI Service, configure an on-premises data gateway if the service cannot access the file directly.

@@ -14,13 +14,7 @@ from spire.inference.predict import analyze_image, load_image
 from spire.inference.texture import CROP
 
 IMAGE_EXTENSIONS = frozenset({'.tif', '.tiff', '.png', '.jpg', '.jpeg', '.bmp'})
-FIELDS = (
-    'run_id', 'scanned_at_utc', 'file_name', 'relative_path', 'source_path',
-    'file_size_bytes', 'modified_at_utc', 'magnification_x', 'magnification_source',
-    'photo_number', 'working_distance', 'detector', 'width_px', 'height_px', 'roi_height_px',
-    'estimated_deformation_pct', 'estimated_original_pct', 'thresholded_deformation_area_pct',
-    'overlay_threshold', 'model', 'status', 'detail',
-)
+FIELDS = ('date', 'estimated_deformation_pct', 'file_name', 'file_path')
 MAGNIFICATION_LABEL = re.compile(r'(?im)^\s*(?:magnification|mag)\s*(?:[=:]\s*)?([\d,.]+)\s*(k?)\s*[x×]?\s*$')
 MAGNIFICATION_TOKEN = re.compile(
     r'(?<![A-Za-z0-9.])(?:([\d,.]+)\s*(k?)\s*[x×]|[x×]\s*([\d,.]+))(?![A-Za-z0-9.])',
@@ -189,15 +183,21 @@ def find_caption_ocr(ocr_command=None):
     return shutil.which(str(ocr_command) if ocr_command else 'tesseract')
 
 
-def write_csv(output, rows, predictions_only=False):
+def write_csv(output, rows):
     pending = output.with_suffix('.tmp')
     try:
         with pending.open('w', newline='', encoding='utf-8-sig') as file:
             writer = csv.DictWriter(file, fieldnames=FIELDS)
             writer.writeheader()
             for row in rows:
-                if not predictions_only or row['status'] == 'predicted':
-                    writer.writerow(safe_csv_row(row))
+                if row['status'] != 'predicted':
+                    continue
+                writer.writerow(safe_csv_row({
+                    'date': row['scanned_at_utc'][:10],
+                    'estimated_deformation_pct': row['estimated_deformation_pct'],
+                    'file_name': row['file_name'],
+                    'file_path': row.get('source_path') or row['relative_path'],
+                }))
         pending.replace(output)
     finally:
         pending.unlink(missing_ok=True)
@@ -209,7 +209,7 @@ def empty_progress(total, caption_ocr):
 
 
 def write_batch(folder, output, model, threshold, model_name, run_id, update_progress,
-                ocr_command=None, recursive=True, caption_ocr=True, predictions_only=False):
+                ocr_command=None, recursive=True, caption_ocr=True):
     executable = find_caption_ocr(ocr_command) if caption_ocr else None
     files = list(candidates(folder, recursive))
     progress = empty_progress(len(files), executable)
@@ -224,5 +224,5 @@ def write_batch(folder, output, model, threshold, model_name, run_id, update_pro
             update_progress(progress)
             yield row
 
-    write_csv(output, rows(), predictions_only)
+    write_csv(output, rows())
     return progress

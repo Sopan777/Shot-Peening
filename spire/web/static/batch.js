@@ -99,7 +99,6 @@
       threshold: byId('batch-threshold').value,
       recursive: byId('batch-recursive').checked,
       caption_ocr: byId('batch-ocr').checked,
-      predictions_only: byId('batch-csv-rows').value === 'predictions',
     };
     try {
       if (mode?.value === 'server') await runShared(options);
