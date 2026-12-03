@@ -43,8 +43,9 @@
     const summary = `${data.predicted} predicted · ${data.skipped} other magnification · ${data.unverified} unverified · ${data.error} errors`;
     show('success', 'Batch complete', summary);
     byId('batch-download').href = data.download_url;
-    byId('batch-power-bi').textContent = data.warning ||
-      `Power BI CSV on the SPIRE computer: ${data.power_bi_path}`;
+    const warning = byId('batch-export-warning');
+    warning.textContent = data.warning || '';
+    warning.hidden = !data.warning;
     output.hidden = false;
     try {
       localStorage.setItem(storageKey, statusUrl);

@@ -1,7 +1,9 @@
 import base64
 import io
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -43,7 +45,7 @@ class PredictionTests(unittest.TestCase):
         model = load_model()
         image = load_image(SAMPLE)
         _, _, overlay, coverage, area = analyze_image(model, image, 0.65, True)
-        with SAMPLE.open('rb') as file:
+        with TemporaryDirectory() as output, patch.dict(app.config, SPIRE_BATCH_OUTPUT=output), SAMPLE.open('rb') as file:
             response = app.test_client().post(
                 '/api/analyze', data={'file': (file, SAMPLE.name), 'thr': '0.65', 'swap': 'true'},
             )

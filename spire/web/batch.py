@@ -1,6 +1,6 @@
 """Directory batch jobs, streamed browser uploads, and Power BI CSV downloads."""
 import json
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 import shutil
 from threading import BoundedSemaphore, Lock, Thread
 from uuid import uuid4
@@ -12,8 +12,7 @@ from spire.inference.batch import (
     resolve_input_folder, utc_time, write_batch, write_csv,
 )
 from spire.inference.predict import parse_threshold
-
-LATEST_CSV = 'spire_predictions_latest.csv'
+from spire.web.history import STORAGE_ERRORS, output_dir, publish_master
 
 
 def write_json(path, data):
@@ -45,25 +44,16 @@ def register_batch_routes(app, get_model, model_path):
     worker = BoundedSemaphore(1)
     browser_worker = Lock()
 
-    def output_dir():
-        return Path(app.config['SPIRE_BATCH_OUTPUT']).expanduser().resolve()
-
     def job_dir(job_id):
-        return output_dir() / 'runs' / job_id.hex
+        return output_dir(app) / 'runs' / job_id.hex
 
-    def complete_batch(directory, progress):
-        latest = output_dir() / LATEST_CSV
-        pending_latest = output_dir() / f'.{directory.name}.tmp'
+    def complete_batch(directory, progress, predictions):
         state = dict(progress, phase='complete')
         try:
-            shutil.copyfile(directory / 'predictions.csv', pending_latest)
-            pending_latest.replace(latest)
-            state['power_bi_path'] = str(latest)
-        except OSError:
-            app.logger.exception('Unable to update the Power BI CSV')
-            state['warning'] = 'The batch CSV is ready, but the Power BI file could not be updated.'
-        finally:
-            pending_latest.unlink(missing_ok=True)
+            state['power_bi_path'] = str(publish_master(output_dir(app), predictions))
+        except STORAGE_ERRORS:
+            app.logger.exception('Unable to publish the master CSV')
+            state['warning'] = 'The batch CSV is ready. SPIRE could not update the master CSV.'
         write_json(directory / 'status.json', state)
         return state
 
@@ -77,12 +67,13 @@ def register_batch_routes(app, get_model, model_path):
         threshold = options.pop('threshold')
         try:
             write_json(status, {'phase': 'scanning'})
+            predictions = []
             progress = write_batch(
                 folder, directory / 'predictions.csv', get_model(), threshold, model_path.name, job_id.hex,
                 lambda counts: write_json(status, dict(counts, phase='analyzing')),
-                ocr_command=app.config['SPIRE_TESSERACT'], **options,
+                ocr_command=app.config['SPIRE_TESSERACT'], on_prediction=predictions.append, **options,
             )
-            complete_batch(directory, progress)
+            complete_batch(directory, progress, predictions)
         except Exception:
             app.logger.exception('SPIRE batch failed')
             write_json(status, {'phase': 'failed', 'message': 'The batch could not finish. Check the server logs.'})
@@ -198,15 +189,19 @@ def register_batch_routes(app, get_model, model_path):
                 return jsonify(error='Some images have yet to be checked.'), 409
             progress = empty_progress(total, options['caption_ocr'] and find_caption_ocr(app.config['SPIRE_TESSERACT']))
 
+            predictions = []
+
             def rows():
                 for index in range(total):
                     row = read_json(directory / 'rows' / f'{index}.json')
                     progress['completed'] += 1
                     progress[row['status']] += 1
+                    if row['status'] == 'predicted':
+                        predictions.append(row)
                     yield row
 
             write_csv(directory / 'predictions.csv', rows())
-            state = complete_batch(directory, progress)
+            state = complete_batch(directory, progress, predictions)
             shutil.rmtree(directory / 'rows', ignore_errors=True)
         return status_payload(job_id, state)
 

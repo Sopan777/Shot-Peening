@@ -11,7 +11,7 @@
 
   function showStatus(state, title, detail) {
     status.dataset.state = state;
-    status.querySelector('.analysis-status-icon').textContent = {success: '✓', error: '!'}[state] || '';
+    status.querySelector('.analysis-status-icon').textContent = {success: '✓', error: '!', warning: '!'}[state] || '';
     status.hidden = false;
     byId('analysis-status-title').textContent = title;
     byId('analysis-status-detail').textContent = detail;
@@ -85,7 +85,8 @@
         return;
       }
       renderResults(data);
-      showStatus('success', 'Analysis complete', data.filename);
+      showStatus(data.history_warning ? 'warning' : 'success', 'Analysis complete',
+        data.history_warning || data.filename);
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       results.scrollIntoView({behavior: reducedMotion ? 'auto' : 'smooth', block: 'start'});
     };

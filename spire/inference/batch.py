@@ -1,6 +1,7 @@
 """Find verified 500× SEM images and write one CSV row per candidate image."""
 import csv
 from datetime import datetime, timezone
+from hashlib import sha256
 import io
 import os
 from pathlib import Path
@@ -132,6 +133,15 @@ def utc_time(timestamp=None):
     return now.isoformat(timespec='seconds')
 
 
+def image_digest(stream):
+    stream.seek(0)
+    digest = sha256()
+    for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+        digest.update(chunk)
+    stream.seek(0)
+    return digest.hexdigest()
+
+
 def analyze_stream(file, row, model, threshold, ocr_executable):
     try:
         with Image.open(file) as image:
@@ -150,6 +160,7 @@ def analyze_stream(file, row, model, threshold, ocr_executable):
         image = load_image(file)
         field, _, _, coverage, area = analyze_image(model, image, threshold)
         return dict(row, status='predicted', roi_height_px=field.shape[0],
+                    image_digest=image_digest(file),
                     estimated_deformation_pct=round(coverage, 1),
                     estimated_original_pct=round(100 - coverage, 1),
                     thresholded_deformation_area_pct=round(area, 1))
@@ -209,7 +220,7 @@ def empty_progress(total, caption_ocr):
 
 
 def write_batch(folder, output, model, threshold, model_name, run_id, update_progress,
-                ocr_command=None, recursive=True, caption_ocr=True):
+                ocr_command=None, recursive=True, caption_ocr=True, on_prediction=None):
     executable = find_caption_ocr(ocr_command) if caption_ocr else None
     files = list(candidates(folder, recursive))
     progress = empty_progress(len(files), executable)
@@ -222,6 +233,8 @@ def write_batch(folder, output, model, threshold, model_name, run_id, update_pro
             progress['completed'] += 1
             progress[row['status']] += 1
             update_progress(progress)
+            if on_prediction is not None and row['status'] == 'predicted':
+                on_prediction(row)
             yield row
 
     write_csv(output, rows())
