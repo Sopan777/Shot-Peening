@@ -6,9 +6,7 @@
   <title>SPIRE — Shot Peening Image Recognition Engine</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='analysis-status.css') }}">
   <script defer src="{{ url_for('static', filename='analysis.js') }}"></script>
-  {% if batch_enabled %}
   <script defer src="{{ url_for('static', filename='batch.js') }}"></script>
-  {% endif %}
 
   <!-- Favicons -->
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='images/favicon-32x32.png') }}">
@@ -222,14 +220,43 @@
 
     <section class="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="batch-heading">
       <h2 id="batch-heading" class="text-sm font-bold text-slate-800">Batch analysis · 500× SEM</h2>
-      {% if batch_enabled %}
       <form id="batch-form" class="mt-3">
-        <label for="batch-folder" class="block text-xs font-semibold text-slate-700">Folder path</label>
-        <div class="mt-1 flex flex-wrap gap-2">
-          <input id="batch-folder" type="text" required spellcheck="false" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="C:\SEM\Shot Peening" aria-describedby="batch-help">
-          <button id="batch-start" type="submit" class="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white disabled:opacity-60">Run batch</button>
-        </div>
-        <p id="batch-help" class="mt-2 text-xs text-slate-600">Use a folder on the computer running SPIRE. Subfolders are included.</p>
+        <fieldset id="batch-settings" class="space-y-3">
+          {% if batch_enabled %}
+          <label for="batch-mode" class="block text-xs font-semibold text-slate-700">Image source
+            <select id="batch-mode" class="ml-2 rounded-lg border border-slate-300 bg-white p-2 text-sm">
+              <option value="browser">Folder on this device</option>
+              <option value="server">Shared server folder</option>
+            </select>
+          </label>
+          {% endif %}
+          <div id="batch-browser-input">
+            <label for="batch-picker" class="block text-xs font-semibold text-slate-700">Choose folder</label>
+            <input id="batch-picker" type="file" webkitdirectory multiple class="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-xs">
+          </div>
+          {% if batch_enabled %}
+          <div id="batch-server-input" hidden>
+            <label for="batch-folder" class="block text-xs font-semibold text-slate-700">Shared folder path</label>
+            <input id="batch-folder" type="text" spellcheck="false" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Path on the SPIRE server">
+          </div>
+          {% endif %}
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label for="batch-threshold" class="block text-xs font-semibold text-slate-700">Overlay threshold
+              <input id="batch-threshold" type="number" min="0" max="1" step="0.01" value="0.50" required class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            </label>
+            <label for="batch-csv-rows" class="block text-xs font-semibold text-slate-700">CSV contents
+              <select id="batch-csv-rows" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <option value="all">All checked images</option>
+                <option value="predictions">500× predictions only</option>
+              </select>
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-700">
+            <label class="flex items-center gap-2"><input id="batch-recursive" type="checkbox" checked> Include subfolders</label>
+            <label class="flex items-center gap-2"><input id="batch-ocr" type="checkbox" checked> Read caption magnification when available</label>
+          </div>
+        </fieldset>
+        <button id="batch-start" type="submit" class="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white disabled:opacity-60">Run batch</button>
       </form>
       <div id="batch-status" class="analysis-status" role="status" aria-live="polite" aria-atomic="true" hidden>
         <span class="analysis-status-icon" aria-hidden="true"></span>
@@ -241,11 +268,12 @@
       </div>
       <div id="batch-export" class="mt-3" hidden>
         <a id="batch-download" class="text-sm font-semibold text-blue-800 underline">Download batch CSV</a>
-        <p id="batch-power-bi" class="mt-2 break-all text-xs text-slate-600"></p>
+        <details class="mt-2 text-xs text-slate-700">
+          <summary class="cursor-pointer font-semibold">Connect to Power BI</summary>
+          <p id="batch-power-bi" class="mt-2 break-all"></p>
+          <p class="mt-1">In Power BI Desktop, select Get Data → Text/CSV. Use the fixed CSV path if Power BI can access it, then refresh after a new batch.</p>
+        </details>
       </div>
-      {% else %}
-      <p class="mt-2 text-xs text-slate-600">Set <code>SPIRE_BATCH_ROOT</code> on the computer running SPIRE to enable folder analysis.</p>
-      {% endif %}
     </section>
 
     <!-- Results Section (Hidden until prediction arrives) -->

@@ -113,7 +113,7 @@ def resolve_input_folder(value, root):
     return folder
 
 
-def candidates(folder):
+def candidates(folder, recursive=True):
     def fail(error):
         raise error
 
@@ -126,7 +126,7 @@ def candidates(folder):
             continue
         visited.add(resolved)
         dirs[:] = sorted(name for name in dirs if not (parent / name).is_symlink()
-                         and (parent / name).resolve().is_relative_to(folder))
+                         and (parent / name).resolve().is_relative_to(folder)) if recursive else []
         for name in sorted(files):
             image = parent / name
             if image.suffix.casefold() in IMAGE_EXTENSIONS and not image.is_symlink() and image.is_file():
@@ -136,6 +136,31 @@ def candidates(folder):
 def utc_time(timestamp=None):
     now = datetime.now(timezone.utc) if timestamp is None else datetime.fromtimestamp(timestamp, timezone.utc)
     return now.isoformat(timespec='seconds')
+
+
+def analyze_stream(file, row, model, threshold, ocr_executable):
+    try:
+        with Image.open(file) as image:
+            metadata = sem_metadata(image)
+            magnification, source = detect_magnification(image, row['file_name'], metadata, ocr_executable)
+            row.update(
+                width_px=image.width, height_px=image.height, magnification_x=magnification,
+                magnification_source=source, photo_number=metadata_property(metadata, 'Photo No.'),
+                working_distance=metadata_property(metadata, 'WD'), detector=metadata_property(metadata, 'Signal A'),
+            )
+        if magnification is None:
+            return dict(row, status='unverified', detail='Could not confirm 500× magnification.')
+        if magnification != 500:
+            return dict(row, status='skipped', detail='Magnification is not 500×.')
+        file.seek(0)
+        image = load_image(file)
+        field, _, _, coverage, area = analyze_image(model, image, threshold)
+        return dict(row, status='predicted', roi_height_px=field.shape[0],
+                    estimated_deformation_pct=round(coverage, 1),
+                    estimated_original_pct=round(100 - coverage, 1),
+                    thresholded_deformation_area_pct=round(area, 1))
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        return dict(row, status='error', detail=str(error))
 
 
 def analyze_file(path, folder, model, threshold, model_name, run_id, scanned_at, ocr_executable):
@@ -150,26 +175,8 @@ def analyze_file(path, folder, model, threshold, model_name, run_id, scanned_at,
         info = path.stat()
         row.update(file_size_bytes=info.st_size, modified_at_utc=utc_time(info.st_mtime))
         with path.open('rb') as file:
-            with Image.open(file) as image:
-                metadata = sem_metadata(image)
-                magnification, source = detect_magnification(image, path.name, metadata, ocr_executable)
-                row.update(
-                    width_px=image.width, height_px=image.height, magnification_x=magnification,
-                    magnification_source=source, photo_number=metadata_property(metadata, 'Photo No.'),
-                    working_distance=metadata_property(metadata, 'WD'), detector=metadata_property(metadata, 'Signal A'),
-                )
-            if magnification is None:
-                return dict(row, status='unverified', detail='Could not confirm 500× magnification.')
-            if magnification != 500:
-                return dict(row, status='skipped', detail='Magnification is not 500×.')
-            file.seek(0)
-            image = load_image(file)
-        field, _, _, coverage, area = analyze_image(model, image, threshold)
-        return dict(row, status='predicted', roi_height_px=field.shape[0],
-                    estimated_deformation_pct=round(coverage, 1),
-                    estimated_original_pct=round(100 - coverage, 1),
-                    thresholded_deformation_area_pct=round(area, 1))
-    except (OSError, ValueError, Image.DecompressionBombError) as error:
+            return analyze_stream(file, row, model, threshold, ocr_executable)
+    except (OSError, ValueError) as error:
         return dict(row, status='error', detail=str(error))
 
 
@@ -178,27 +185,44 @@ def safe_csv_row(row):
             else value for key, value in row.items()}
 
 
-def write_batch(folder, output, model, threshold, model_name, run_id, update_progress,
-                ocr_command=None):
-    requested_ocr = str(ocr_command) if ocr_command else 'tesseract'
-    executable = shutil.which(requested_ocr)
-    files = list(candidates(folder))
-    progress = dict(total=len(files), completed=0, predicted=0, skipped=0, unverified=0, error=0,
-                    caption_ocr=bool(executable))
-    update_progress(progress)
-    scanned_at = utc_time()
+def find_caption_ocr(ocr_command=None):
+    return shutil.which(str(ocr_command) if ocr_command else 'tesseract')
+
+
+def write_csv(output, rows, predictions_only=False):
     pending = output.with_suffix('.tmp')
     try:
         with pending.open('w', newline='', encoding='utf-8-sig') as file:
             writer = csv.DictWriter(file, fieldnames=FIELDS)
             writer.writeheader()
-            for path in files:
-                row = analyze_file(path, folder, model, threshold, model_name, run_id, scanned_at, executable)
-                writer.writerow(safe_csv_row(row))
-                progress['completed'] += 1
-                progress[row['status']] += 1
-                update_progress(progress)
+            for row in rows:
+                if not predictions_only or row['status'] == 'predicted':
+                    writer.writerow(safe_csv_row(row))
         pending.replace(output)
     finally:
         pending.unlink(missing_ok=True)
+
+
+def empty_progress(total, caption_ocr):
+    return dict(total=total, completed=0, predicted=0, skipped=0, unverified=0, error=0,
+                caption_ocr=bool(caption_ocr))
+
+
+def write_batch(folder, output, model, threshold, model_name, run_id, update_progress,
+                ocr_command=None, recursive=True, caption_ocr=True, predictions_only=False):
+    executable = find_caption_ocr(ocr_command) if caption_ocr else None
+    files = list(candidates(folder, recursive))
+    progress = empty_progress(len(files), executable)
+    update_progress(progress)
+    scanned_at = utc_time()
+
+    def rows():
+        for path in files:
+            row = analyze_file(path, folder, model, threshold, model_name, run_id, scanned_at, executable)
+            progress['completed'] += 1
+            progress[row['status']] += 1
+            update_progress(progress)
+            yield row
+
+    write_csv(output, rows(), predictions_only)
     return progress

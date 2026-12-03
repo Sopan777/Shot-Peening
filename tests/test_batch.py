@@ -69,6 +69,39 @@ class BatchTests(unittest.TestCase):
         self.assertAlmostEqual(sum(float(predicted[key]) for key in
                                    ('estimated_deformation_pct', 'estimated_original_pct')), 100.0)
 
+    def test_browser_folder_exports_without_server_folder_config(self):
+        with TemporaryDirectory() as temp, patch.dict(
+                app.config, SPIRE_BATCH_ROOT=None, SPIRE_BATCH_OUTPUT=temp):
+            with app.test_client() as client:
+                self.assertIn(b'webkitdirectory', client.get('/').data)
+                started = client.post('/api/batches/browser', json={
+                    'total': 2, 'threshold': '0.65', 'caption_ocr': False, 'predictions_only': True,
+                })
+                self.assertEqual(started.status_code, 201)
+                job = started.json
+                self.assertEqual(client.post(job['finish_url']).status_code, 409)
+                first = client.post(job['image_url'], data={
+                    'file': (io.BytesIO(SAMPLE.read_bytes()), 'original.tif'),
+                    'path': 'SEM/station/original.tif', 'index': '0',
+                })
+                self.assertEqual(first.json, {'status': 'predicted'})
+                with io.BytesIO() as buffer:
+                    Image.new('L', (64, 64)).save(buffer, format='PNG')
+                    buffer.seek(0)
+                    second = client.post(job['image_url'], data={
+                        'file': (buffer, 'scan_2000x.png'), 'path': 'SEM/scan_2000x.png', 'index': '1',
+                    })
+                self.assertEqual(second.json, {'status': 'skipped'})
+                done = client.post(job['finish_url']).json
+                self.assertEqual((done['phase'], done['predicted'], done['skipped']), ('complete', 1, 1))
+                self.assertEqual(client.get(job['status_url']).json['download_url'], done['download_url'])
+                with client.get(done['download_url']) as response:
+                    self.assertEqual(response.status_code, 200)
+                    (row,) = csv.DictReader(io.StringIO(response.data.decode('utf-8-sig')))
+                self.assertEqual(row['relative_path'], 'SEM/station/original.tif')
+                self.assertEqual(row['source_path'], '')
+                self.assertEqual(float(row['overlay_threshold']), 0.65)
+
 
 if __name__ == '__main__':
     unittest.main()
