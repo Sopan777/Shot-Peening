@@ -9,14 +9,20 @@ from flask import Flask, jsonify, render_template, request, send_file
 from PIL import Image, UnidentifiedImageError
 import numpy as np
 
+from spire.inference.batch import IMAGE_EXTENSIONS
 from spire.inference.predict import DEFAULT_MODEL, analyze_image, load_image, load_model, parse_threshold
 from spire.paths import DATA_DIR, ROOT_DIR
+from spire.web.batch import register_batch_routes
 
 MODEL_PATH = Path(os.environ.get('SPIRE_MODEL_PATH', DEFAULT_MODEL))
-ALLOWED_EXTENSIONS = {'.tif', '.tiff', '.png', '.jpg', '.jpeg', '.bmp'}
 
 app = Flask(__name__)
-app.config['MAX_CONTENT_LENGTH'] = 64 * 1024 * 1024
+app.config.update(
+    MAX_CONTENT_LENGTH=64 * 1024 * 1024,
+    SPIRE_BATCH_ROOT=os.environ.get('SPIRE_BATCH_ROOT'),
+    SPIRE_BATCH_OUTPUT=os.environ.get('SPIRE_BATCH_OUTPUT', str(ROOT_DIR / 'results' / 'batch')),
+    SPIRE_TESSERACT=os.environ.get('SPIRE_TESSERACT'),
+)
 _MODEL = None
 
 
@@ -27,6 +33,9 @@ def get_model():
     return _MODEL
 
 
+register_batch_routes(app, get_model, MODEL_PATH)
+
+
 def encode_png(array):
     with io.BytesIO() as buffer:
         Image.fromarray(array).save(buffer, format='PNG', compress_level=2)
@@ -35,7 +44,7 @@ def encode_png(array):
 
 @app.get('/')
 def index():
-    return render_template('index.html')
+    return render_template('index.html', batch_enabled=bool(app.config['SPIRE_BATCH_ROOT']))
 
 
 @app.errorhandler(413)
@@ -49,7 +58,7 @@ def analyze():
     if file is None or not file.filename:
         return jsonify(error='Select an SEM image.'), 400
     filename = file.filename.replace('\\', '/').rsplit('/', 1)[-1]
-    if Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
+    if Path(filename).suffix.lower() not in IMAGE_EXTENSIONS:
         return jsonify(error='Upload a TIFF, PNG, JPEG, or BMP image.'), 400
 
     try:
@@ -92,7 +101,7 @@ def analyze():
 
 @app.get('/api/sample/<name>')
 def get_sample(name):
-    if Path(name).name == name and Path(name).suffix.lower() in ALLOWED_EXTENSIONS:
+    if Path(name).name == name and Path(name).suffix.lower() in IMAGE_EXTENSIONS:
         for directory in (DATA_DIR / 'samples', ROOT_DIR, DATA_DIR / 'Test sp', DATA_DIR / 'images'):
             sample = directory / name
             if sample.is_file():

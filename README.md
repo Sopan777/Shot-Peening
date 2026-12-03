@@ -64,3 +64,20 @@ The historical DINOv2 pipeline uses `requirements/legacy.txt` and its original l
 ## Coverage model experiments
 
 See the [coverage validation guide](docs/coverage-validation.md) for archive reconciliation, grouped model comparisons, reserved-session testing, and expert-mask overlay evaluation.
+
+## Batch analysis and Power BI
+
+Set the allowed SEM folder on the computer running SPIRE before starting the app. In Windows PowerShell:
+
+```powershell
+$env:SPIRE_BATCH_ROOT = 'C:\SEM\Shot Peening'
+python app.py
+```
+
+Open **Batch analysis · 500× SEM**, enter the root or a folder within it, and select **Run batch**. Scan paths are resolved on the SPIRE server. For example, a site hosted on another computer needs a path it can read, such as an approved shared folder. The batch uses the overlay threshold selected in SPIRE.
+
+SPIRE checks SEM magnification metadata first, then explicit filename markings such as `500x`. For files lacking both, it reads the SEM caption when Tesseract is installed and on PATH. Set `SPIRE_TESSERACT` to the executable path if needed. The CSV records the magnification source and marks unknown readings as `unverified`. Prediction rows include estimated deformation, estimated original surface, thresholded deformation area, image dimensions, source, and timestamps. Percentages are on a 0–100 scale.
+
+Download a batch CSV from the page, or use the fixed `results/batch/spire_predictions_latest.csv` path printed after a batch completes. To place the fixed CSV on a shared location, set `SPIRE_BATCH_OUTPUT` to a folder writable by SPIRE and readable by Power BI. Each run also retains its own CSV under `runs/`.
+
+In **Power BI Desktop**, choose **Get Data → Text/CSV**, select the fixed CSV, and filter `status` to `predicted` for prediction visuals. Refresh after each run to read the latest CSV. For scheduled refresh in Power BI Service, configure an on-premises data gateway if the service cannot access the file directly.
