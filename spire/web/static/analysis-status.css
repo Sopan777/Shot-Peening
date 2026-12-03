@@ -1,0 +1,106 @@
+.analysis-status {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: .75rem;
+  margin-top: .75rem;
+  padding: .75rem;
+  border: 1px solid #dbe4f0;
+  border-radius: .75rem;
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+.analysis-status[hidden],
+.analysis-status:not([data-state="busy"]) .analysis-status-track {
+  display: none;
+}
+
+.analysis-status-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.analysis-status[data-state="busy"] .analysis-status-icon::before {
+  content: "";
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid #bfdbfe;
+  border-top-color: #4f46e5;
+  border-right-color: #2563eb;
+  border-radius: 50%;
+  animation: spire-analysis-spin 900ms linear infinite;
+}
+
+.analysis-status[data-state="success"] .analysis-status-icon {
+  color: #047857;
+  background: #d1fae5;
+}
+
+.analysis-status[data-state="error"] {
+  border-color: #fecdd3;
+  background: #fff1f2;
+}
+
+.analysis-status[data-state="error"] .analysis-status-icon {
+  color: #9f1239;
+  background: #ffe4e6;
+}
+
+.analysis-status-title {
+  margin: 0;
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.analysis-status-detail {
+  margin: .125rem 0 0;
+  color: #475569;
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.analysis-status-track {
+  grid-column: 2;
+  overflow: hidden;
+  height: .1875rem;
+  margin-top: .55rem;
+  border-radius: 999px;
+  background: #e0e7ff;
+}
+
+.analysis-status-track::before {
+  content: "";
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);
+  animation: spire-analysis-sweep 1.6s ease-in-out infinite alternate;
+}
+
+#btn-run-analysis:disabled,
+#btn-sample:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
+@keyframes spire-analysis-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spire-analysis-sweep {
+  to { transform: translateX(138%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analysis-status[data-state="busy"] .analysis-status-icon::before,
+  .analysis-status-track::before {
+    animation: none;
+  }
+}

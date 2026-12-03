@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SPIRE — Shot Peening Image Recognition Engine</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='analysis-status.css') }}">
+  <script defer src="{{ url_for('static', filename='analysis.js') }}"></script>
 
   <!-- Favicons -->
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='images/favicon-32x32.png') }}">
@@ -133,7 +135,7 @@
           </p>
         </div>
         <div class="flex items-center gap-2">
-          <button id="btn-sample" onclick="loadSampleImage('SP Over NB 05-01-26 Stn-2-3.tif')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 flex items-center gap-1.5 transition-colors shadow-xs">
+          <button id="btn-sample" type="button" data-filename="SP Over NB 05-01-26 Stn-2-3.tif" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 flex items-center gap-1.5 transition-colors shadow-xs">
             <span class="material-symbols-outlined text-[16px]">collections</span>
             Load Sample TIF
           </button>
@@ -195,10 +197,19 @@
             <span id="selected-file-name" class="font-semibold text-slate-800">filename.tif</span>
             <span id="selected-file-size" class="text-slate-500 font-mono-code">(887 KB)</span>
           </div>
-          <button onclick="analyzeSelectedFile()" id="btn-run-analysis" class="px-3 py-1 bg-slate-900 hover:bg-black text-white font-bold rounded shadow-xs flex items-center gap-1">
+          <button type="button" id="btn-run-analysis" class="px-3 py-1 bg-slate-900 hover:bg-black text-white font-bold rounded shadow-xs flex items-center gap-1">
             <span class="material-symbols-outlined text-[16px]">play_arrow</span>
-            Analyze Image
+            <span id="analysis-button-label">Analyze Image</span>
           </button>
+        </div>
+
+        <div id="analysis-status" class="analysis-status" role="status" aria-live="polite" aria-atomic="true" hidden>
+          <span class="analysis-status-icon" aria-hidden="true"></span>
+          <div>
+            <p id="analysis-status-title" class="analysis-status-title"></p>
+            <p id="analysis-status-detail" class="analysis-status-detail"></p>
+          </div>
+          <span class="analysis-status-track" aria-hidden="true"></span>
         </div>
       </div>
 
@@ -227,13 +238,6 @@
         </div>
 
       </div>
-    </div>
-
-    <!-- Spinner Loading State -->
-    <div id="loading-spinner" class="hidden bg-white border border-slate-200 rounded-xl p-12 text-center shadow-xs">
-      <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-slate-200 border-t-[#ED0007] mb-3"></div>
-      <p class="text-sm font-bold text-slate-800">Extracting Multi-Scale Texture Features...</p>
-      <p class="text-xs text-slate-500 mt-1">Computing orientation tensors, Sato ridges, Gabor energy &amp; patch deformation density...</p>
     </div>
 
     <!-- Results Section (Hidden until prediction arrives) -->
@@ -348,129 +352,6 @@
 
   <!-- Frontend Logic -->
   <script>
-    let currentSelectedFile = null;
-
-    const dropzone = document.getElementById('dropzone');
-    const fileInput = document.getElementById('file-input');
-    const fileInfo = document.getElementById('file-info');
-    const selectedFileName = document.getElementById('selected-file-name');
-    const selectedFileSize = document.getElementById('selected-file-size');
-    const loadingSpinner = document.getElementById('loading-spinner');
-    const resultsCard = document.getElementById('results-card');
-
-    // Drag and Drop Events
-    ['dragenter', 'dragover'].forEach(eventName => {
-      dropzone.addEventListener(eventName, (e) => {
-        e.preventDefault();
-        dropzone.classList.add('dropzone-active');
-      }, false);
-    });
-
-    ['dragleave', 'drop'].forEach(eventName => {
-      dropzone.addEventListener(eventName, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('dropzone-active');
-      }, false);
-    });
-
-    dropzone.addEventListener('drop', (e) => {
-      const dt = e.dataTransfer;
-      const files = dt.files;
-      if (files && files.length > 0) {
-        handleFileSelect(files[0]);
-      }
-    });
-
-    fileInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files.length > 0) {
-        handleFileSelect(e.target.files[0]);
-      }
-    });
-
-    function handleFileSelect(file) {
-      currentSelectedFile = file;
-      selectedFileName.innerText = file.name;
-      selectedFileSize.innerText = `(${(file.size / 1024).toFixed(0)} KB)`;
-      fileInfo.classList.remove('hidden');
-      analyzeSelectedFile(); // Auto run on selection
-    }
-
-    let requestSequence = 0;
-
-    function analyzeSelectedFile() {
-      if (!currentSelectedFile) return;
-      const sequence = ++requestSequence;
-
-      const formData = new FormData();
-      formData.append('file', currentSelectedFile);
-      formData.append('thr', document.getElementById('param-thr').value);
-      formData.append('swap', document.getElementById('param-swap').checked);
-
-      // Show loader
-      loadingSpinner.classList.remove('hidden');
-      resultsCard.classList.add('hidden');
-
-      fetch('/api/analyze', {
-        method: 'POST',
-        body: formData
-      })
-      .then(res => res.json())
-      .then(data => {
-        if (sequence !== requestSequence) return;
-        loadingSpinner.classList.add('hidden');
-        if (data.error) {
-          alert("Error: " + data.error);
-          return;
-        }
-
-        // Render Results
-        resultsCard.classList.remove('hidden');
-        document.getElementById('result-filename').innerText = data.filename;
-        document.getElementById('kpi-mean-pct').innerText = data.mean_pct.toFixed(1);
-        document.getElementById('kpi-binary-pct').innerText = data.binary_pct.toFixed(1);
-        document.getElementById('kpi-thr-label').innerText = data.threshold.toFixed(2);
-
-        document.getElementById('roi-size').textContent = `${data.width} × ${data.cropped_height} px`;
-        document.getElementById('red-label').textContent = data.swapped ? 'Deformed' : 'Original';
-        document.getElementById('green-label').textContent = data.swapped ? 'Original' : 'Deformed';
-        document.getElementById('img-original').src = data.original_image;
-        document.getElementById('img-overlay').src = data.overlay_image;
-        document.getElementById('img-heatmap').src = data.heatmap_image;
-
-        document.getElementById('stat-min').innerText = data.patch_stats.min;
-        document.getElementById('stat-max').innerText = data.patch_stats.max;
-        document.getElementById('stat-std').innerText = data.patch_stats.std;
-        document.getElementById('stat-patches').innerText = data.patch_stats.total_patches;
-
-        // Smooth scroll to results
-        resultsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      })
-      .catch(err => {
-        if (sequence !== requestSequence) return;
-        loadingSpinner.classList.add('hidden');
-        alert("Request failed: " + err.message);
-      });
-    }
-
-    function loadSampleImage(filename) {
-      loadingSpinner.classList.remove('hidden');
-      resultsCard.classList.add('hidden');
-
-      fetch('/api/sample/' + encodeURIComponent(filename))
-        .then(res => {
-          if (!res.ok) throw new Error('Sample image unavailable');
-          return res.blob();
-        })
-        .then(blob => {
-          const sampleFile = new File([blob], filename, { type: 'image/tiff' });
-          handleFileSelect(sampleFile);
-        })
-        .catch(err => {
-          loadingSpinner.classList.add('hidden');
-          alert("Failed to load sample: " + err);
-        });
-    }
-
     // Interactive Methodology Modal Controls
     function openMethodologyModal() {
       const modal = document.getElementById('methodology-modal');
